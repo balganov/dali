@@ -64,8 +64,24 @@ function makeLocal() {
   // Перед каждой записью перечитываем общее хранилище, чтобы не затереть изменения другой вкладки.
   const fresh = () => { tree = load(); };
 
+  // Вход в локальном режиме: «Google»-пользователь общий для всех вкладок (как одно и то же лицо
+  // на разных устройствах), анонимный — свой у каждой вкладки.
+  const anonId = 'anon-' + Math.random().toString(36).slice(2, 8);
+  const devAs = new URLSearchParams(location.search).get('as');
+  const userOf = () => (devAs !== 'kid' && localStorage.getItem('dali.localuser') === 'google'
+    ? { uid: 'local-adult', anon: false, name: 'Тестовый взрослый' }
+    : { uid: anonId, anon: true });
+  const auth = {
+    available: true,
+    async ready() { return userOf(); },
+    async google() { localStorage.setItem('dali.localuser', 'google'); return userOf(); },
+    async signOut() { localStorage.removeItem('dali.localuser'); },
+  };
+
   return {
     mode: 'local',
+    auth,
+    get TS() { return Date.now(); },
     onValue(path, cb) {
       const s = { path, cb, last: undefined };
       valueSubs.add(s);
@@ -94,7 +110,7 @@ function makeLocal() {
     async set(path, value) { fresh(); setAt(tree, path, value); commit(); },
     async update(path, obj) {
       fresh();
-      for (const [k, v] of Object.entries(obj)) setAt(tree, path + '/' + k, v);
+      for (const [k, v] of Object.entries(obj)) setAt(tree, (path ? path + '/' : '') + k, v);
       commit();
     },
     async push(path, value) { fresh(); const k = newKey(); setAt(tree, path + '/' + k, value); commit(); return k; },
@@ -105,10 +121,38 @@ function makeLocal() {
 
 async function makeFirebase(config) {
   const fb = await import('../vendor/firebase.js');
-  const db = fb.getDatabase(fb.initializeApp(config));
-  const r = (p) => fb.ref(db, p);
+  const app = fb.initializeApp(config);
+  const db = fb.getDatabase(app);
+  const r = (p) => (p ? fb.ref(db, p) : fb.ref(db));
+  const fa = fb.getAuth(app);
+  const info = (u) => u && { uid: u.uid, anon: u.isAnonymous, name: u.displayName || u.email || '' };
+  // Каждый посетитель входит в Firebase: ребёнок анонимно (без экрана входа), взрослый через Google.
+  // Если вход в проекте ещё не включён, сайт работает по-старому (available = false).
+  let first = null;
+  const auth = {
+    available: true,
+    ready() {
+      first ||= new Promise((resolve) => {
+        const off = fb.onAuthStateChanged(fa, async (u) => {
+          off();
+          if (u) { resolve(info(u)); return; }
+          try { resolve(info((await fb.signInAnonymously(fa)).user)); }
+          catch (e) { console.warn('Вход недоступен:', e.code || e); auth.available = false; resolve(null); }
+        });
+      });
+      return first;
+    },
+    async google() {
+      const res = await fb.signInWithPopup(fa, new fb.GoogleAuthProvider());
+      first = Promise.resolve(info(res.user));
+      return info(res.user);
+    },
+    async signOut() { await fb.signOut(fa); first = null; },
+  };
   return {
     mode: 'firebase',
+    auth,
+    get TS() { return fb.serverTimestamp(); },
     onValue: (path, cb) => fb.onValue(r(path), (snap) => cb(snap.val())),
     onChildAdded: (path, cb) => fb.onChildAdded(r(path), (snap) => cb(snap.key, snap.val())),
     onChildRemoved: (path, cb) => fb.onChildRemoved(r(path), (snap) => cb(snap.key)),

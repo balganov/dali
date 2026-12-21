@@ -183,18 +183,13 @@ button.avatar.me { cursor: pointer; }
 
 /* ---------- доска ---------- */
 .game-draw { flex-direction: row; align-items: stretch; gap: 10px; margin: -12px; height: calc(100% + 24px); }
-.draw-side { display: flex; gap: 8px; overflow-y: auto; flex: none; padding: 2px 2px 6px; }
-.draw-tools { display: flex; flex-direction: column; gap: 6px; align-items: center; }
-.draw-tools .tool, .draw-tools .size { width: 46px; height: 46px; font-size: 24px; flex: none; }
-.draw-tools .sep { width: 34px; height: 3px; border-radius: 2px; background: #e5d9ae; flex: none; }
-.draw-colors { display: flex; flex-direction: column; gap: 8px; align-items: center; }
-.draw-colors .cur-color { width: 70px; height: 46px; border-radius: 14px; flex: none; }
+.draw-side { display: flex; flex-direction: column; gap: 10px; overflow-y: auto; flex: none; padding: 2px 2px 6px; width: 104px; }
+.draw-tools { display: grid; grid-template-columns: repeat(2, 46px); gap: 8px; justify-content: space-between; }
+.draw-tools .tool, .draw-tools .size { width: 46px; height: 46px; font-size: 24px; }
 .board-scroll { flex: 1; width: 100%; min-height: 0; overflow: auto; display: grid; place-items: center; background: #efe6c8; border-radius: 18px; }
 .board { background: #fff; touch-action: none; display: block; margin: auto; box-shadow: 0 4px 12px rgba(0,0,0,.15); }
-.draw-bottom { display: flex; align-items: center; gap: 12px; }
-.cur-color { width: 64px; height: 64px; border-radius: 18px; border: 5px solid #fff; box-shadow: 0 3px 0 #ccc; }
-.palette { display: grid; grid-template-columns: repeat(2, 34px); grid-template-rows: repeat(13, 30px); grid-auto-flow: column; gap: 4px; }
-.palette .swatch { width: 34px; height: 30px; border-radius: 8px; border: 2px solid #fff; }
+.palette { display: grid; grid-template-columns: repeat(2, 46px); grid-template-rows: repeat(13, 24px); grid-auto-flow: column; gap: 4px 8px; justify-content: space-between; }
+.palette .swatch { width: 46px; height: 24px; border-radius: 7px; border: 2px solid #fff; box-shadow: 0 2px 0 #ccc; }
 .palette .swatch.on { outline: 4px solid #ffb400; outline-offset: 1px; }
 .tool:disabled { opacity: .35; }
 
@@ -213,3 +208,5 @@ button.avatar.me { cursor: pointer; }
 .custom-item { display: flex; align-items: center; gap: 10px; }
 .custom-item img { width: 48px; height: 48px; object-fit: cover; border-radius: 10px; }
 .custom-item span { flex: 1; text-align: left; font-weight: 700; }
+
+.account { margin-top: 18px; display: flex; gap: 10px; align-items: center; justify-content: center; flex-wrap: wrap; color: #7a6a3a; font-size: 15px; }

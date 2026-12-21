@@ -119,6 +119,7 @@ export function mount(el, ctx) {
             class: 'big-btn', onclick: async () => {
               const n = name.value.trim();
               if (!n || !dataUrl) { sound('wrong'); return; }
+              if (Object.keys(custom).length >= 40) { alert('Можно загрузить до 40 своих героев. Удалите лишних.'); return; }
               await db.push(`${base}/heroes`, { name: n, img: dataUrl });
               sound('pop');
               close();

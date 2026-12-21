@@ -59,49 +59,149 @@ if (oldRoom) {
   localStorage.removeItem('dali.myRoom');
 }
 
-const room = new URLSearchParams(location.search).get('r');
-if (room && /^[a-z0-9]{8,20}$/.test(room)) startRoom(room);
-else showHome();
+const auth = db.auth;
+let user = null; // { uid, anon, name } после входа; null, если вход в проекте не включён
+const isAdult = () => user && !user.anon;
+const MAX_ROOMS = 20;
 
-function createRoom() {
+const room = new URLSearchParams(location.search).get('r');
+boot();
+async function boot() {
+  user = await auth.ready();
+  if (room && /^[a-z0-9]{8,20}$/.test(room)) startRoom(room);
+  else showHome();
+}
+
+function alertBox(title, text) {
+  const close = () => modal.remove();
+  const modal = h('div', { class: 'modal', onclick: (e) => e.target === modal && close() },
+    h('div', { class: 'modal-box' }, h('h2', {}, title), h('p', {}, text),
+      h('div', { class: 'row' }, h('button', { class: 'big-btn', onclick: close }, 'Понятно'))));
+  document.body.append(modal);
+}
+
+const AUTH_ERRORS = {
+  'auth/popup-closed-by-user': null,
+  'auth/cancelled-popup-request': null,
+  'auth/popup-blocked': 'Браузер заблокировал окно входа. Разрешите всплывающие окна для этого сайта и попробуйте ещё раз.',
+  'auth/unauthorized-domain': 'Этот адрес сайта не добавлен в Firebase (Authentication → Settings → Authorized domains).',
+  'auth/operation-not-allowed': 'Вход через Google не включён в Firebase (Authentication → Sign-in method).',
+};
+async function signInGoogle() {
+  try {
+    user = await auth.google();
+    await claimLegacyRooms();
+    return true;
+  } catch (e) {
+    const msg = e.code in AUTH_ERRORS ? AUTH_ERRORS[e.code] : 'Не получилось войти: ' + (e.code || e.message);
+    if (msg) alertBox('Вход через Google', msg);
+    return false;
+  }
+}
+
+// Комнаты, созданные до входа через Google, хранились только в этом браузере.
+// После входа привязываем их к аккаунту, чтобы они были видны на всех устройствах.
+async function claimLegacyRooms() {
+  if (!isAdult()) return;
+  for (const r of myRooms()) {
+    try {
+      const [owner, created, deleted] = await Promise.all(['owner', 'created', 'deleted'].map((k) => db.once(`rooms/${r.id}/${k}`)));
+      if (!owner && created && !deleted) {
+        await db.update('', { [`rooms/${r.id}/owner`]: user.uid, [`owners/${user.uid}/rooms/${r.id}`]: r.at || Date.now() });
+      }
+    } catch (e) { console.warn('claim', r.id, e); }
+  }
+  localStorage.removeItem('dali.rooms');
+}
+
+async function createRoom() {
   const id = newRoomId();
-  store.put('dali.rooms', [{ id, at: Date.now() }, ...myRooms()]);
-  db.set(`rooms/${id}/created`, Date.now());
+  if (!auth.available) { // вход в проекте не включён: старый режим, комнаты помнит только этот браузер
+    store.put('dali.rooms', [{ id, at: Date.now() }, ...myRooms()]);
+    await db.set(`rooms/${id}/created`, Date.now());
+    return id;
+  }
+  if (!isAdult() && !(await signInGoogle())) return null;
+  const count = Object.keys((await db.once(`owners/${user.uid}/rooms`)) || {}).length;
+  if (count >= MAX_ROOMS) { alertBox('Слишком много комнат', `Можно держать до ${MAX_ROOMS} комнат. Удалите ненужные и создайте новую.`); return null; }
+  try {
+    await db.update('', {
+      [`rooms/${id}/owner`]: user.uid,
+      [`rooms/${id}/created`]: db.TS,
+      [`owners/${user.uid}/rooms/${id}`]: db.TS,
+      [`owners/${user.uid}/last`]: db.TS,
+    });
+  } catch (e) {
+    console.warn(e);
+    alertBox('Комната не создалась', 'Комнаты можно создавать не чаще раза в несколько секунд. Подождите немного и попробуйте снова.');
+    return null;
+  }
   return id;
 }
 
+async function deleteRoom(id) {
+  if (auth.available && isAdult()) {
+    await db.update('', { [`rooms/${id}`]: null, [`owners/${user.uid}/rooms/${id}`]: null });
+  } else {
+    await db.set('rooms/' + id, { deleted: Date.now() });
+    store.put('dali.rooms', myRooms().filter((x) => x.id !== id));
+  }
+}
+
+let homeUnsub = null;
 function showHome() {
   $('#bar').hidden = true;
   const fmt = (t) => new Date(t).toLocaleString('ru-RU', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
-  const mine = myRooms();
-  const joined = joinedRooms().filter((j) => !mine.some((m) => m.id === j.id));
+  const joined = joinedRooms();
+  const listBox = h('div');
+  const renderList = (rooms) => {
+    const ids = new Set(rooms.map((r) => r.id));
+    const kidRooms = joined.filter((j) => !ids.has(j.id));
+    playBtn.hidden = !kidRooms.length;
+    if (kidRooms.length) playBtn.onclick = () => { location.href = '?r=' + kidRooms[0].id; };
+    newBtn.className = 'big-btn' + (kidRooms.length ? ' ghost' : '');
+    listBox.replaceChildren(rooms.length
+      ? h('div', { class: 'room-list' },
+        h('h3', {}, 'Мои комнаты'),
+        rooms.map((r) => h('div', { class: 'room-row' },
+          h('span', { class: 'room-name' }, 'Комната от ' + fmt(r.at)),
+          h('button', { class: 'small-btn', onclick: () => showShare(r.id) }, '🔗 Ссылка'),
+          h('button', { class: 'small-btn go', onclick: () => { location.href = '?r=' + r.id; } }, '▶ Войти'),
+          h('button', { class: 'small-btn ghost', title: 'Удалить комнату', onclick: () => confirmDelete(r.id) }, '🗑️'),
+        )))
+      : '');
+  };
+  const playBtn = h('button', { class: 'big-btn huge', hidden: true }, '▶️ Играть');
+  const newBtn = h('button', {
+    class: 'big-btn',
+    onclick: async () => { newBtn.disabled = true; const id = await createRoom(); newBtn.disabled = false; if (id) showShare(id, true); else showHome(); },
+  }, '➕ Новая комната');
 
-  const mineList = mine.length
-    ? h('div', { class: 'room-list' },
-      h('h3', {}, 'Мои комнаты'),
-      mine.map((r) => h('div', { class: 'room-row' },
-        h('span', { class: 'room-name' }, 'Комната от ' + fmt(r.at)),
-        h('button', { class: 'small-btn', onclick: () => showShare(r.id) }, '🔗 Ссылка'),
-        h('button', { class: 'small-btn go', onclick: () => { location.href = '?r=' + r.id; } }, '▶ Войти'),
-        h('button', { class: 'small-btn ghost', title: 'Удалить комнату', onclick: () => confirmDelete(r.id) }, '🗑️'),
-      )))
-    : null;
+  let account = null;
+  if (auth.available && isAdult()) {
+    account = h('div', { class: 'account' }, '👤 ' + (user.name || 'Вы вошли'),
+      h('button', { class: 'small-btn ghost', onclick: async () => { await auth.signOut(); user = await auth.ready(); showHome(); } }, 'Выйти'));
+  } else if (auth.available) {
+    account = h('div', { class: 'account' },
+      h('button', { class: 'small-btn', onclick: async () => { if (await signInGoogle()) showHome(); } }, '🔑 Войти через Google'),
+      h('span', {}, myRooms().length ? 'Войдите, чтобы ваши комнаты были видны на всех устройствах' : 'Для взрослых: свои комнаты на всех устройствах'));
+  }
 
   $('#view').replaceChildren(
     h('div', { class: 'welcome' },
       h('div', { class: 'logo' }, '🎲'),
       h('h1', {}, 'Дали'),
       h('p', {}, 'Игры для двоих: взрослый создаёт комнату, ребёнок заходит по ссылке'),
-      joined.length
-        ? h('button', { class: 'big-btn huge', onclick: () => { location.href = '?r=' + joined[0].id; } }, '▶️ Играть')
-        : null,
-      h('button', {
-        class: 'big-btn' + (joined.length ? ' ghost' : ''),
-        onclick: () => { const id = createRoom(); showShare(id, true); },
-      }, '➕ Новая комната'),
-      mineList,
+      playBtn, newBtn, listBox, account,
     ),
   );
+
+  homeUnsub?.();
+  homeUnsub = null;
+  if (auth.available && isAdult()) {
+    homeUnsub = db.onValue(`owners/${user.uid}/rooms`, (v) => renderList(
+      Object.entries(v || {}).map(([id, at]) => ({ id, at })).sort((a, b) => b.at - a.at)));
+  } else renderList(auth.available ? [] : myRooms());
 }
 
 function confirmDelete(id) {
@@ -113,8 +213,7 @@ function confirmDelete(id) {
       h('div', { class: 'row' },
         h('button', {
           class: 'big-btn danger', onclick: async () => {
-            await db.set('rooms/' + id, { deleted: Date.now() });
-            store.put('dali.rooms', myRooms().filter((x) => x.id !== id));
+            await deleteRoom(id);
             close();
             showHome();
           },
@@ -135,9 +234,23 @@ function showDeleted(id) {
 }
 
 async function startRoom(id) {
-  if (await db.once(`rooms/${id}/deleted`)) { showDeleted(id); return; }
   const devRole = db.mode === 'local' && new URLSearchParams(location.search).get('as');
-  const isHost = devRole ? devRole === 'host' : myRooms().some((r) => r.id === id);
+  let isHost;
+  if (auth.available && user) {
+    // Комната открыта, только пока она есть в базе и у неё есть владелец.
+    let owner = null;
+    try { owner = await db.once(`rooms/${id}/owner`); } catch (e) { console.warn(e); }
+    if (!owner) {
+      // старую комнату этого браузера ещё не привязали к аккаунту: на главную, там вход
+      if (myRooms().some((r) => r.id === id)) { location.href = location.pathname; return; }
+      showDeleted(id);
+      return;
+    }
+    isHost = devRole ? devRole === 'host' : isAdult() && owner === user.uid;
+  } else {
+    if (await db.once(`rooms/${id}/deleted`)) { showDeleted(id); return; }
+    isHost = devRole ? devRole === 'host' : myRooms().some((r) => r.id === id);
+  }
   const me = isHost ? 'host' : 'kid';
   const other = isHost ? 'kid' : 'host';
   if (!isHost) store.put('dali.joined', [{ id, at: Date.now() }, ...joinedRooms().filter((j) => j.id !== id)]);
@@ -156,7 +269,8 @@ async function startRoom(id) {
 
   db.presence(`${base}/presence/${me}`);
   // Если комнату удалят, пока мы в ней, сразу показываем, что она закрыта.
-  db.onValue(`${base}/deleted`, (d) => { if (d) location.reload(); });
+  if (auth.available && user) db.onValue(`${base}/owner`, (o) => { if (!o) location.reload(); });
+  else db.onValue(`${base}/deleted`, (d) => { if (d) location.reload(); });
 
   buildBar(ctx, id);
 

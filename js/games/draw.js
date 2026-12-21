@@ -41,18 +41,27 @@ export function mount(el, ctx) {
       }
       clearTimeout(armed); armed = null; trash.classList.remove('armed'); trash.textContent = '🗑️';
       sound('pop');
+      // чтобы лист не рос бесконечно, удаляем всё, что было до предыдущей очистки
+      // (её саму оставляем: отмена новой очистки вернёт рисунок, нарисованный после неё)
+      const keys = [...ops.keys()].sort();
+      const clears = keys.filter((k) => ops.get(k).t === 'c');
+      if (clears.length) {
+        const old = {};
+        for (const k of keys) { if (k >= clears[clears.length - 1]) break; old[k] = null; }
+        if (Object.keys(old).length) db.update(path, old);
+      }
       db.push(path, { t: 'c', sid: newSid(), u: me, a: clientId });
     },
   }, '🗑️');
   const zoomOut = h('button', { class: 'tool', title: 'Уменьшить', onclick: () => setZoom(zoomIdx - 1) }, '➖');
   const zoomIn = h('button', { class: 'tool', title: 'Увеличить', onclick: () => setZoom(zoomIdx + 1) }, '➕');
   const swatches = PALETTE.map((c) => h('button', { class: 'swatch', style: `--c:${c}`, onclick: () => { color = c; if (tool === 'move') tool = 'pen'; sound('tap'); sync(); } }));
-  const curColor = h('span', { class: 'cur-color' });
 
   el.append(
     h('div', { class: 'draw-side' },
-      h('div', { class: 'draw-tools' }, toolBtns, h('div', { class: 'sep' }), sizeBtns, h('div', { class: 'sep' }), undoBtn, trash, h('div', { class: 'sep' }), zoomIn, zoomOut),
-      h('div', { class: 'draw-colors' }, curColor, h('div', { class: 'palette' }, swatches))),
+      // по строкам: чем рисуем · толщина · отмена и очистка · масштаб
+      h('div', { class: 'draw-tools' }, toolBtns[0], toolBtns[1], sizeBtns[0], sizeBtns[1], sizeBtns[2], toolBtns[2], undoBtn, trash, zoomIn, zoomOut),
+      h('div', { class: 'palette' }, swatches)),
     scroller,
   );
 
@@ -60,7 +69,6 @@ export function mount(el, ctx) {
     toolBtns.forEach((b) => b.classList.toggle('on', b.dataset.tool === tool));
     sizeBtns.forEach((b, i) => b.classList.toggle('on', SIZES[i] === size && tool === 'pen'));
     swatches.forEach((b, i) => b.classList.toggle('on', PALETTE[i] === color));
-    curColor.style.background = color;
     canvas.style.cursor = tool === 'move' ? 'grab' : tool === 'fill' ? 'cell' : 'crosshair';
     zoomOut.disabled = zoomIdx === 0;
     zoomIn.disabled = zoomIdx === ZOOMS.length - 1;
@@ -98,16 +106,32 @@ export function mount(el, ctx) {
 
   // ---------- рисование ----------
   function wipe() { g.fillStyle = '#fff'; g.fillRect(0, 0, PW, PH); }
+  // Линия рисуется сглаженной кривой через середины отрезков.
+  // s.k = 1 — кусок продолжает предыдущий (начинается с середины первого отрезка).
   function paintStroke(s) {
     const p = s.pts;
     if (!p || p.length < 2) return;
     g.strokeStyle = g.fillStyle = s.c;
     g.lineWidth = s.w;
     g.lineCap = g.lineJoin = 'round';
-    if (p.length === 2) { g.beginPath(); g.arc(p[0], p[1], s.w / 2, 0, Math.PI * 2); g.fill(); return; }
+    if (p.length === 2) { if (!s.k) { g.beginPath(); g.arc(p[0], p[1], s.w / 2, 0, Math.PI * 2); g.fill(); } return; }
     g.beginPath();
-    g.moveTo(p[0], p[1]);
-    for (let i = 2; i < p.length; i += 2) g.lineTo(p[i], p[i + 1]);
+    if (s.k) g.moveTo((p[0] + p[2]) / 2, (p[1] + p[3]) / 2);
+    else { g.moveTo(p[0], p[1]); g.lineTo((p[0] + p[2]) / 2, (p[1] + p[3]) / 2); }
+    for (let i = 2; i < p.length - 2; i += 2) g.quadraticCurveTo(p[i], p[i + 1], (p[i] + p[i + 2]) / 2, (p[i + 1] + p[i + 3]) / 2);
+    if (s.end) g.lineTo(p[p.length - 2], p[p.length - 1]);
+    g.stroke();
+  }
+  // кусочек живой линии: от середины предпоследнего отрезка до середины последнего
+  function paintTail(c, w, p) {
+    const n = p.length;
+    g.strokeStyle = c; g.lineWidth = w; g.lineCap = g.lineJoin = 'round';
+    g.beginPath();
+    if (n === 4) { g.moveTo(p[0], p[1]); g.lineTo((p[0] + p[2]) / 2, (p[1] + p[3]) / 2); }
+    else {
+      g.moveTo((p[n - 6] + p[n - 4]) / 2, (p[n - 5] + p[n - 3]) / 2);
+      g.quadraticCurveTo(p[n - 4], p[n - 3], (p[n - 4] + p[n - 2]) / 2, (p[n - 3] + p[n - 1]) / 2);
+    }
     g.stroke();
   }
   function floodFill(x, y, hex) {
@@ -181,7 +205,7 @@ export function mount(el, ctx) {
       list.forEach((op, i) => { if (op.t === 'c') start = i + 1; });
       wipe();
       list.slice(start).forEach(apply);
-      if (cur && cur.pts.length >= 2) paintStroke({ c: cur.c, w: cur.w, pts: cur.pts });
+      if (cur && cur.all.length >= 2) paintStroke({ c: cur.c, w: cur.w, pts: cur.all });
     }, 30);
   }
   wipe();
@@ -194,10 +218,11 @@ export function mount(el, ctx) {
     const r = canvas.getBoundingClientRect();
     return [Math.round((e.clientX - r.left) * PW / r.width), Math.round((e.clientY - r.top) * PH / r.height)];
   };
-  function flush() {
+  function flush(end = false) {
     if (!cur || cur.pts.length < 2) return;
-    db.push(path, { t: 's', sid: cur.sid, u: me, a: clientId, c: cur.c, w: cur.w, pts: cur.pts.slice() });
-    cur.pts = cur.pts.slice(-2);
+    if (!end && cur.pts.length < 6) return;
+    db.push(path, { t: 's', sid: cur.sid, u: me, a: clientId, c: cur.c, w: cur.w, pts: cur.pts.slice(), k: cur.sent ? 1 : 0, end: end ? 1 : 0 });
+    cur.pts = cur.pts.slice(-4);
     cur.sent = true;
   }
   canvas.addEventListener('pointerdown', (e) => {
@@ -214,7 +239,7 @@ export function mount(el, ctx) {
       return;
     }
     canvas.setPointerCapture(e.pointerId);
-    cur = { c: color, w: size, pts: pos(e), sent: false, sid: newSid() };
+    cur = { c: color, w: size, pts: pos(e), all: pos(e), sent: false, sid: newSid() };
     paintStroke({ c: cur.c, w: cur.w, pts: cur.pts });
     timer = setInterval(flush, 80);
   });
@@ -225,17 +250,23 @@ export function mount(el, ctx) {
       return;
     }
     if (!cur) return;
-    const [x, y] = pos(e);
-    const n = cur.pts.length;
-    if (Math.abs(x - cur.pts[n - 2]) + Math.abs(y - cur.pts[n - 1]) < 3) return;
-    paintStroke({ c: cur.c, w: cur.w, pts: [cur.pts[n - 2], cur.pts[n - 1], x, y] });
-    cur.pts.push(x, y);
+    const evs = e.getCoalescedEvents ? e.getCoalescedEvents() : [];
+    for (const ev of (evs.length ? evs : [e])) {
+      const [x, y] = pos(ev);
+      const n = cur.all.length;
+      if (Math.abs(x - cur.all[n - 2]) + Math.abs(y - cur.all[n - 1]) < 4) continue;
+      cur.pts.push(x, y);
+      cur.all.push(x, y);
+      paintTail(cur.c, cur.w, cur.all);
+    }
   });
   const end = () => {
     if (pan) { pan = null; sync(); return; }
     if (!cur) return;
     clearInterval(timer);
-    if (!(cur.sent && cur.pts.length === 2)) flush();
+    const p = cur.all, n = p.length;
+    if (n >= 4) { g.beginPath(); g.moveTo(n >= 6 ? (p[n - 4] + p[n - 2]) / 2 : p[0], n >= 6 ? (p[n - 3] + p[n - 1]) / 2 : p[1]); g.lineTo(p[n - 2], p[n - 1]); g.stroke(); }
+    flush(true);
     cur = null;
   };
   canvas.addEventListener('pointerup', end);

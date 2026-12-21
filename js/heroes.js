@@ -11,6 +11,7 @@ export const HEROES = [
   { id: 'humanoid', name: 'Гуманоид', img: P('humanoid') },
   { id: 'lightning', name: 'Молния', img: P('lightning') },
   { id: 'plasma', name: 'Плазма', img: P('plasma') },
+  { id: 'vilgax', name: 'Вилгакс', img: P('vilgax') },
   // Супергерои
   { id: 'hulk', name: 'Халк', img: P('hulk') },
   { id: 'spider', name: 'Человек-паук', img: P('spider') },

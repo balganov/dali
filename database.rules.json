@@ -4,10 +4,110 @@
     ".write": false,
     "rooms": {
       "$room": {
-        ".read": "$room.length >= 8",
-        ".write": "$room.length >= 8",
-        "stars": { ".validate": "newData.isNumber()" },
-        "draw": { "strokes": { "$s": { ".validate": "newData.child('pts').exists()" } } }
+        ".read": "auth != null && $room.length >= 8",
+        ".write": "auth != null && $room.length >= 8 && ((!data.exists() && newData.child('owner').val() === auth.uid && auth.token.firebase.sign_in_provider !== 'anonymous' && newData.parent().parent().child('owners').child(auth.uid).child('last').val() === now) || (data.child('owner').val() === auth.uid && !newData.exists()) || (data.child('owner').exists() && newData.child('owner').val() === data.child('owner').val()) || (data.exists() && !data.child('owner').exists() && newData.child('owner').val() === auth.uid && auth.token.firebase.sign_in_provider !== 'anonymous'))",
+        "owner": {
+          ".validate": "newData.isString()"
+        },
+        "created": {
+          ".validate": "newData.isNumber()"
+        },
+        "stars": {
+          ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() < 100000"
+        },
+        "game": {
+          ".validate": "newData.isString() && newData.val().length < 20"
+        },
+        "presence": {
+          "$who": {
+            ".validate": "$who === 'host' || $who === 'kid'"
+          }
+        },
+        "avatars": {
+          "$who": {
+            ".validate": "($who === 'host' || $who === 'kid') && newData.isString() && newData.val().length < 20"
+          }
+        },
+        "heroes": {
+          "$h": {
+            ".validate": "newData.hasChildren(['name', 'img'])",
+            "name": {
+              ".validate": "newData.isString() && newData.val().length <= 40"
+            },
+            "img": {
+              ".validate": "newData.isString() && newData.val().length < 150000 && newData.val().beginsWith('data:image/')"
+            },
+            "$other": {
+              ".validate": false
+            }
+          }
+        },
+        "draw": {
+          "ops": {
+            "$op": {
+              ".validate": "newData.hasChild('t')",
+              "t": {
+                ".validate": "newData.val() === 's' || newData.val() === 'f' || newData.val() === 'c'"
+              },
+              "c": {
+                ".validate": "newData.isString() && newData.val().length <= 9"
+              },
+              "sid": {
+                ".validate": "newData.isString() && newData.val().length < 60"
+              }
+            }
+          },
+          "$other": {
+            ".validate": false
+          }
+        },
+        "ttt": {
+          ".validate": true
+        },
+        "hero": {
+          ".validate": true
+        },
+        "sea": {
+          ".validate": true
+        },
+        "riddle": {
+          ".validate": true
+        },
+        "cipher": {
+          ".validate": true
+        },
+        "quest": {
+          ".validate": true
+        },
+        "questpos": {
+          "$who": {
+            ".validate": "$who === 'host' || $who === 'kid'"
+          }
+        },
+        "deleted": {
+          ".validate": "newData.isNumber()"
+        },
+        "$other": {
+          ".validate": false
+        }
+      }
+    },
+    "owners": {
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        "rooms": {
+          ".write": "auth != null && auth.uid === $uid && auth.token.firebase.sign_in_provider !== 'anonymous'",
+          "$room": {
+            ".validate": "newData.isNumber() && $room.length >= 8"
+          }
+        },
+        "last": {
+          ".write": "auth != null && auth.uid === $uid && auth.token.firebase.sign_in_provider !== 'anonymous' && newData.exists()",
+          ".validate": "newData.val() === now && (!data.exists() || now - data.val() > 5000)"
+        },
+        "$other": {
+          ".validate": false
+        }
       }
     }
   }
