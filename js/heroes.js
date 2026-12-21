@@ -1,29 +1,25 @@
-// Колода для «Покажи героя». Список легко дополнять:
-//  - свой нарисованный герой: { id: 'код', name: 'Имя', art: 'ключ из hero-art.js' }
-//  - герой-эмодзи:            { id: 'код', name: 'Имя', icon: '🦸', color: '#цвет' }
-// Ещё героев с картинками взрослый может загрузить прямо в игре (кнопка «Свой герой»).
+// Колода для «Покажи героя». Чтобы добавить героя, положите картинку в img/heroes/
+// (квадратная, прозрачный или белый фон) и допишите строку: { id: 'код', name: 'Имя', img: 'img/heroes/код.webp' }.
+// Ещё героев взрослый может загрузить прямо в игре (кнопка «Свой герой»).
+const P = (id) => `img/heroes/${id}.webp`;
 export const HEROES = [
-  { id: 'iskron', name: 'Искрон', art: 'iskron', power: 'огонь' },
-  { id: 'kvarts', name: 'Кварц', art: 'kvarts', power: 'кристаллы' },
-  { id: 'bitseps', name: 'Бицепс', art: 'bitseps', power: 'сила' },
-  { id: 'astropes', name: 'Астропёс', art: 'astropes', power: 'космический пёс' },
-  { id: 'zheleyka', name: 'Желейка', art: 'zheleyka', power: 'желе' },
-  { id: 'voltik', name: 'Вольтик', art: 'voltik', power: 'молния' },
-  { id: 'plazmoid', name: 'Плазмоид', art: 'plazmoid', power: 'плазма' },
-  { id: 'spider', icon: '🕷️', name: 'Человек-паук', color: '#e53935' },
-  { id: 'bat', icon: '🦇', name: 'Бэтмен', color: '#37474f' },
-  { id: 'super', icon: '🦸‍♂️', name: 'Супермен', color: '#1e88e5' },
-  { id: 'hulk', icon: '💚', name: 'Халк', color: '#43a047' },
-  { id: 'iron', icon: '🤖', name: 'Железный человек', color: '#c62828' },
-  { id: 'cap', icon: '🛡️', name: 'Капитан Америка', color: '#1565c0' },
-  { id: 'thor', icon: '🔨', name: 'Тор', color: '#546e7a' },
-  { id: 'flash', icon: '⚡', name: 'Флэш', color: '#f9a825' },
-  { id: 'wonder', icon: '🦸‍♀️', name: 'Чудо-женщина', color: '#ad1457' },
-  { id: 'panther', icon: '🐆', name: 'Чёрная пантера', color: '#4a148c' },
-  { id: 'aqua', icon: '🔱', name: 'Аквамен', color: '#00897b' },
-  { id: 'ant', icon: '🐜', name: 'Человек-муравей', color: '#d84315' },
-  { id: 'hawk', icon: '🏹', name: 'Соколиный глаз', color: '#6a1b9a' },
-  { id: 'strange', icon: '🧙', name: 'Доктор Стрэндж', color: '#ef6c00' },
-  { id: 'groot', icon: '🌳', name: 'Грут', color: '#6d4c41' },
-  { id: 'rocket', icon: '🦝', name: 'Енот Ракета', color: '#8d6e63' },
+  // Бен 10
+  { id: 'fire', name: 'Огненный человек', img: P('fire') },
+  { id: 'diamond', name: 'Алмазный человек', img: P('diamond') },
+  { id: 'strong', name: 'Силач', img: P('strong') },
+  { id: 'dog', name: 'Космический пёс', img: P('dog') },
+  { id: 'humanoid', name: 'Гуманоид', img: P('humanoid') },
+  { id: 'lightning', name: 'Молния', img: P('lightning') },
+  { id: 'plasma', name: 'Плазма', img: P('plasma') },
+  // Супергерои
+  { id: 'hulk', name: 'Халк', img: P('hulk') },
+  { id: 'spider', name: 'Человек-паук', img: P('spider') },
+  { id: 'wolverine', name: 'Росомаха', img: P('wolverine') },
+  { id: 'ironman', name: 'Железный человек', img: P('ironman') },
+  { id: 'thor', name: 'Тор', img: P('thor') },
+  { id: 'wonder', name: 'Чудо-женщина', img: P('wonder') },
+  { id: 'venom', name: 'Веном', img: P('venom') },
+  { id: 'aqua', name: 'Аквамен', img: P('aqua') },
+  { id: 'cap', name: 'Капитан Америка', img: P('cap') },
+  { id: 'superman', name: 'Супермен', img: P('superman') },
 ];

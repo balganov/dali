@@ -6,8 +6,9 @@ const PALETTE = [
   '#000000', '#505050', '#6a1a12', '#a8401c', '#dba33c', '#1b3f1f', '#3f7a5e', '#2e5799', '#141261', '#4a1660', '#7a3d55', '#c0805a', '#5a3316',
 ];
 const SIZES = [8, 20, 48];
-const PW = 3200, PH = 2000; // лист в 4 раза больше прежнего
-const ZOOMS = [1, 1.5, 2, 3, 4];
+const PW = 6400, PH = 4000; // большой лист: по умолчанию видна его часть, ➖ показывает весь
+const ZOOMS = [1, 1.5, 2, 3, 4, 6]; // 1 = весь лист на экране
+const START_ZOOM = 4;
 
 export function mount(el, ctx) {
   const { db, base, h, sound, me } = ctx;
@@ -16,7 +17,7 @@ export function mount(el, ctx) {
   let color = me === 'kid' ? '#d9382b' : '#3131d0';
   let size = SIZES[1];
   let tool = 'pen';
-  let zoomIdx = 0;
+  let zoomIdx = START_ZOOM;
   const ops = new Map(); // key -> op
   let lastKey = '';
 
@@ -49,9 +50,10 @@ export function mount(el, ctx) {
   const curColor = h('span', { class: 'cur-color' });
 
   el.append(
-    h('div', { class: 'draw-top' }, toolBtns, h('div', { class: 'sep' }), sizeBtns, h('div', { class: 'sep' }), undoBtn, trash, h('div', { class: 'sep' }), zoomOut, zoomIn),
+    h('div', { class: 'draw-side' },
+      h('div', { class: 'draw-tools' }, toolBtns, h('div', { class: 'sep' }), sizeBtns, h('div', { class: 'sep' }), undoBtn, trash, h('div', { class: 'sep' }), zoomIn, zoomOut),
+      h('div', { class: 'draw-colors' }, curColor, h('div', { class: 'palette' }, swatches))),
     scroller,
-    h('div', { class: 'draw-bottom' }, curColor, h('div', { class: 'palette' }, swatches)),
   );
 
   function sync() {
@@ -119,32 +121,51 @@ export function mount(el, ctx) {
     const sr = d[i0], sg = d[i0 + 1], sb = d[i0 + 2];
     if (Math.abs(sr - fr) + Math.abs(sg - fg) + Math.abs(sb - fb) < 8) return;
     const TOL = 90;
-    const dist = (i) => Math.abs(d[i] - sr) + Math.abs(d[i + 1] - sg) + Math.abs(d[i + 2] - sb);
-    const seen = new Uint8Array(PW * PH);
-    const stack = [y * PW + x];
-    seen[y * PW + x] = 1;
-    const edge = [];
+    // 0 = не смотрели, 1 = закрашено, 2 = граница
+    const mark = new Uint8Array(PW * PH);
+    const near = (p) => { const i = p * 4; return Math.abs(d[i] - sr) + Math.abs(d[i + 1] - sg) + Math.abs(d[i + 2] - sb) <= TOL; };
+    const stack = [x, y];
+    let bx0 = PW, bx1 = 0, by0 = PH, by1 = 0;
     while (stack.length) {
-      const p = stack.pop();
-      const i = p * 4;
-      d[i] = fr; d[i + 1] = fg; d[i + 2] = fb; d[i + 3] = 255;
-      const px = p % PW;
-      if (px > 0) visit(p - 1);
-      if (px < PW - 1) visit(p + 1);
-      if (p >= PW) visit(p - PW);
-      if (p < PW * (PH - 1)) visit(p + PW);
+      const yy = stack.pop(), xx = stack.pop();
+      const row = yy * PW;
+      if (mark[row + xx]) continue;
+      // сканируем строку влево и вправо
+      let l = xx, r = xx;
+      while (l > 0 && !mark[row + l - 1] && near(row + l - 1)) l--;
+      while (r < PW - 1 && !mark[row + r + 1] && near(row + r + 1)) r++;
+      for (let i = l; i <= r; i++) mark[row + i] = 1;
+      if (l < bx0) bx0 = l; if (r > bx1) bx1 = r; if (yy < by0) by0 = yy; if (yy > by1) by1 = yy;
+      if (l > 0 && !mark[row + l - 1]) mark[row + l - 1] = 2;
+      if (r < PW - 1 && !mark[row + r + 1]) mark[row + r + 1] = 2;
+      for (const ny of [yy - 1, yy + 1]) {
+        if (ny < 0 || ny >= PH) continue;
+        const nrow = ny * PW;
+        let inRun = false;
+        for (let i = l; i <= r; i++) {
+          const q = nrow + i;
+          if (mark[q]) { inRun = false; continue; }
+          if (near(q)) { if (!inRun) { stack.push(i, ny); inRun = true; } }
+          else { mark[q] = 2; inRun = false; }
+        }
+      }
     }
-    function visit(q) {
-      if (seen[q]) return;
-      seen[q] = 1;
-      if (dist(q * 4) <= TOL) stack.push(q); else edge.push(q);
+    // красим область и мягкую кромку линий, чтобы не оставалось светлых ореолов
+    const TOL3 = TOL * 3;
+    bx0 = Math.max(0, bx0 - 1); by0 = Math.max(0, by0 - 1); bx1 = Math.min(PW - 1, bx1 + 1); by1 = Math.min(PH - 1, by1 + 1);
+    for (let yy = by0; yy <= by1; yy++) for (let p = yy * PW + bx0, i = p * 4; p <= yy * PW + bx1; p++, i += 4) {
+      const m = mark[p];
+      if (!m) continue;
+      if (m === 1 || Math.abs(d[i] - sr) + Math.abs(d[i + 1] - sg) + Math.abs(d[i + 2] - sb) <= TOL3) {
+        d[i] = fr; d[i + 1] = fg; d[i + 2] = fb; d[i + 3] = 255;
+      }
     }
-    // закрашиваем мягкую кромку линий, чтобы не оставалось светлых ореолов
-    for (const q of edge) {
-      const i = q * 4;
-      if (dist(i) <= TOL * 3) { d[i] = fr; d[i + 1] = fg; d[i + 2] = fb; }
-    }
-    g.putImageData(img, 0, 0);
+    // через промежуточный холст: putImageData на большом холсте в фоновой вкладке иногда теряется
+    const w = bx1 - bx0 + 1, hh = by1 - by0 + 1;
+    const tmp = document.createElement('canvas');
+    tmp.width = w; tmp.height = hh;
+    tmp.getContext('2d').putImageData(img, -bx0, -by0, bx0, by0, w, hh);
+    g.drawImage(tmp, bx0, by0);
   }
   function apply(op) {
     if (op.t === 'c') wipe();
@@ -246,8 +267,11 @@ export function mount(el, ctx) {
     }),
     db.onChildRemoved(path, (key) => { ops.delete(key); lastKey = [...ops.keys()].sort().pop() || ''; rerender(); }),
   ];
+  // браузер может выгрузить большой холст из памяти, пока вкладка скрыта: перерисуем при возврате
+  const onVis = () => { if (document.visibilityState === 'visible') rerender(); };
+  document.addEventListener('visibilitychange', onVis);
   sync();
-  requestAnimationFrame(() => layout(false));
+  requestAnimationFrame(() => { layout(false); scroller.scrollLeft = (scroller.scrollWidth - scroller.clientWidth) / 2; scroller.scrollTop = (scroller.scrollHeight - scroller.clientHeight) / 2; });
 
-  return () => { unsubs.forEach((u) => u()); ro.disconnect(); clearInterval(timer); clearTimeout(rerenderTimer); };
+  return () => { unsubs.forEach((u) => u()); document.removeEventListener('visibilitychange', onVis); ro.disconnect(); clearInterval(timer); clearTimeout(rerenderTimer); };
 }

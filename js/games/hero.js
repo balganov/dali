@@ -1,7 +1,6 @@
 // «Покажи героя»: показывающий видит карточку и изображает героя в камеру,
 // угадывающий выбирает одну из 6 карточек. Колода = встроенные герои + загруженные взрослым.
 import { HEROES } from '../heroes.js';
-import { artUrl } from '../hero-art.js';
 
 const shuffle = (a) => { for (let i = a.length - 1; i > 0; i--) { const j = (Math.random() * (i + 1)) | 0; [a[i], a[j]] = [a[j], a[i]]; } return a; };
 
@@ -50,7 +49,7 @@ export function mount(el, ctx) {
 
   function heroCard(hero, big = false) {
     if (!hero) return h('div', { class: 'hero-card' + (big ? ' big' : ''), style: '--c:#bbb' }, h('span', { class: 'hero-icon' }, '❔'));
-    const src = hero.art ? artUrl(hero.art) : hero.img;
+    const src = hero.img;
     return h('div', { class: 'hero-card' + (big ? ' big' : '') + (src ? ' pic' : ''), style: `--c:${hero.color || '#fff'}` },
       src ? h('img', { class: 'hero-img', src, alt: '', draggable: 'false' }) : h('span', { class: 'hero-icon' }, hero.icon),
       h('span', { class: 'hero-name' }, hero.name));
@@ -131,7 +130,9 @@ export function mount(el, ctx) {
     document.body.append(modal);
   }
 
-  const valid = (v) => v && typeof v.card === 'string' && Array.isArray(v.options) && ['host', 'kid'].includes(v.shower);
+  const known = (id) => !id.startsWith('b:') || HEROES.some((hr) => 'b:' + hr.id === id);
+  const valid = (v) => v && typeof v.card === 'string' && Array.isArray(v.options) && ['host', 'kid'].includes(v.shower)
+    && known(v.card) && v.options.every((o) => typeof o === 'string' && known(o));
   const unsubs = [
     db.onValue(base + '/heroes', (v) => { custom = v || {}; if (state) render(state); }),
     db.onValue(path, (s) => {
