@@ -74,9 +74,14 @@ function makeLocal() {
   const auth = {
     available: true,
     async ready() { return userOf(); },
-    async google() { localStorage.setItem('dali.localuser', 'google'); return userOf(); },
-    async signOut() { localStorage.removeItem('dali.localuser'); },
+    async google() { localStorage.setItem('dali.localuser', 'google'); setTimeout(fire); return userOf(); },
+    async googleRedirect() { localStorage.setItem('dali.localuser', 'google'); location.reload(); },
+    async signOut() { localStorage.removeItem('dali.localuser'); setTimeout(fire); },
+    onChange(cb) { authSubs.add(cb); return () => authSubs.delete(cb); },
   };
+  const authSubs = new Set();
+  const fire = () => authSubs.forEach((cb) => cb(userOf()));
+  addEventListener('storage', (e) => { if (e.key === 'dali.localuser') fire(); });
 
   return {
     mode: 'local',
@@ -129,25 +134,32 @@ async function makeFirebase(config) {
   // Каждый посетитель входит в Firebase: ребёнок анонимно (без экрана входа), взрослый через Google.
   // Если вход в проекте ещё не включён, сайт работает по-старому (available = false).
   let first = null;
+  let redirectError = null;
   const auth = {
     available: true,
     ready() {
-      first ||= new Promise((resolve) => {
-        const off = fb.onAuthStateChanged(fa, async (u) => {
-          off();
-          if (u) { resolve(info(u)); return; }
-          try { resolve(info((await fb.signInAnonymously(fa)).user)); }
-          catch (e) { console.warn('Вход недоступен:', e.code || e); auth.available = false; resolve(null); }
-        });
-      });
+      first ||= (async () => {
+        // возврат со страницы входа Google (запасной способ входа через переход)
+        try { await fb.getRedirectResult(fa); } catch (e) { redirectError = e; console.warn('redirect', e.code || e); }
+        const u = await new Promise((resolve) => { const off = fb.onAuthStateChanged(fa, (x) => { off(); resolve(x); }); });
+        if (u) return info(u);
+        try { return info((await fb.signInAnonymously(fa)).user); }
+        catch (e) { console.warn('Вход недоступен:', e.code || e); auth.available = false; return null; }
+      })();
       return first;
     },
+    get redirectError() { const e = redirectError; redirectError = null; return e; },
     async google() {
       const res = await fb.signInWithPopup(fa, new fb.GoogleAuthProvider());
       first = Promise.resolve(info(res.user));
       return info(res.user);
     },
+    async googleRedirect() { await fb.signInWithRedirect(fa, new fb.GoogleAuthProvider()); },
     async signOut() { await fb.signOut(fa); first = null; },
+    // любое изменение входа (в том числе если окно входа не смогло сообщить результат)
+    onChange(cb) {
+      return fb.onAuthStateChanged(fa, (u) => { if (u) { first = Promise.resolve(info(u)); cb(info(u)); } });
+    },
   };
   return {
     mode: 'firebase',

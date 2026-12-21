@@ -65,9 +65,22 @@ const isAdult = () => user && !user.anon;
 const MAX_ROOMS = 20;
 
 const room = new URLSearchParams(location.search).get('r');
+let onHome = false;
 boot();
 async function boot() {
   user = await auth.ready();
+  const err = auth.redirectError;
+  if (err) alertBox('Вход через Google', 'Не получилось войти: ' + (err.code || err.message));
+  // Если вход завершился как-то иначе (другая вкладка, переход, окно не вернуло ответ), главная обновится сама.
+  auth.onChange?.(async (u) => {
+    const was = user?.uid;
+    user = u;
+    if (onHome && u && u.uid !== was) {
+      $('.modal.signin')?.remove();
+      if (isAdult()) await claimLegacyRooms();
+      showHome();
+    }
+  });
   if (room && /^[a-z0-9]{8,20}$/.test(room)) startRoom(room);
   else showHome();
 }
@@ -83,31 +96,49 @@ function alertBox(title, text) {
 const AUTH_ERRORS = {
   'auth/popup-closed-by-user': null,
   'auth/cancelled-popup-request': null,
-  'auth/popup-blocked': 'Браузер заблокировал окно входа. Разрешите всплывающие окна для этого сайта и попробуйте ещё раз.',
   'auth/unauthorized-domain': 'Этот адрес сайта не добавлен в Firebase (Authentication → Settings → Authorized domains).',
   'auth/operation-not-allowed': 'Вход через Google не включён в Firebase (Authentication → Sign-in method).',
 };
-async function signInGoogle() {
-  try {
-    user = await auth.google();
-    await claimLegacyRooms();
-    return true;
-  } catch (e) {
+// Вход взрослого. Сначала всплывающее окно Google; пока оно открыто, показываем подсказку
+// с запасным способом (переход на страницу Google и обратно), если окно не сработает.
+function signInGoogle() {
+  $('.modal.signin')?.remove();
+  const redirect = () => { modal.querySelector('p').textContent = 'Переходим на страницу Google…'; auth.googleRedirect().catch((e) => fail(e)); };
+  const close = () => modal.remove();
+  const modal = h('div', { class: 'modal signin' },
+    h('div', { class: 'modal-box' },
+      h('h2', {}, '🔑 Вход через Google'),
+      h('p', {}, 'Выберите аккаунт в открывшемся окне Google.'),
+      h('div', { class: 'row' },
+        h('button', { class: 'big-btn ghost', onclick: redirect }, 'Окно не открылось? Войти по-другому'),
+        h('button', { class: 'big-btn ghost', onclick: close }, 'Отмена'))));
+  document.body.append(modal);
+  const fail = (e) => {
+    if (!modal.isConnected) return;
+    if (e.code === 'auth/popup-blocked' || e.code === 'auth/operation-not-supported-in-this-environment') { redirect(); return; }
     const msg = e.code in AUTH_ERRORS ? AUTH_ERRORS[e.code] : 'Не получилось войти: ' + (e.code || e.message);
+    close();
     if (msg) alertBox('Вход через Google', msg);
-    return false;
-  }
+  };
+  auth.google().then(async (u) => {
+    user = u;
+    close();
+    await claimLegacyRooms();
+    showHome();
+  }, fail);
 }
+
+const withTimeout = (p, ms = 6000) => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), ms))]);
 
 // Комнаты, созданные до входа через Google, хранились только в этом браузере.
 // После входа привязываем их к аккаунту, чтобы они были видны на всех устройствах.
 async function claimLegacyRooms() {
-  if (!isAdult()) return;
+  if (!isAdult() || !myRooms().length) return;
   for (const r of myRooms()) {
     try {
-      const [owner, created, deleted] = await Promise.all(['owner', 'created', 'deleted'].map((k) => db.once(`rooms/${r.id}/${k}`)));
+      const [owner, created, deleted] = await withTimeout(Promise.all(['owner', 'created', 'deleted'].map((k) => db.once(`rooms/${r.id}/${k}`))));
       if (!owner && created && !deleted) {
-        await db.update('', { [`rooms/${r.id}/owner`]: user.uid, [`owners/${user.uid}/rooms/${r.id}`]: r.at || Date.now() });
+        await withTimeout(db.update('', { [`rooms/${r.id}/owner`]: user.uid, [`owners/${user.uid}/rooms/${r.id}`]: r.at || Date.now() }));
       }
     } catch (e) { console.warn('claim', r.id, e); }
   }
@@ -121,19 +152,20 @@ async function createRoom() {
     await db.set(`rooms/${id}/created`, Date.now());
     return id;
   }
-  if (!isAdult() && !(await signInGoogle())) return null;
-  const count = Object.keys((await db.once(`owners/${user.uid}/rooms`)) || {}).length;
-  if (count >= MAX_ROOMS) { alertBox('Слишком много комнат', `Можно держать до ${MAX_ROOMS} комнат. Удалите ненужные и создайте новую.`); return null; }
   try {
-    await db.update('', {
+    const count = Object.keys((await withTimeout(db.once(`owners/${user.uid}/rooms`))) || {}).length;
+    if (count >= MAX_ROOMS) { alertBox('Слишком много комнат', `Можно держать до ${MAX_ROOMS} комнат. Удалите ненужные и создайте новую.`); return null; }
+    await withTimeout(db.update('', {
       [`rooms/${id}/owner`]: user.uid,
       [`rooms/${id}/created`]: db.TS,
       [`owners/${user.uid}/rooms/${id}`]: db.TS,
       [`owners/${user.uid}/last`]: db.TS,
-    });
+    }), 10000);
   } catch (e) {
     console.warn(e);
-    alertBox('Комната не создалась', 'Комнаты можно создавать не чаще раза в несколько секунд. Подождите немного и попробуйте снова.');
+    alertBox('Комната не создалась', String(e.message || e).includes('ermission')
+      ? 'Комнаты можно создавать не чаще раза в несколько секунд. Подождите немного и попробуйте снова.'
+      : 'Нет связи с базой. Проверьте интернет и попробуйте ещё раз.');
     return null;
   }
   return id;
@@ -148,18 +180,42 @@ async function deleteRoom(id) {
   }
 }
 
+// Комната жива, если у неё есть владелец (или, в старом режиме, она не помечена удалённой).
+async function roomAlive(id) {
+  try {
+    if (auth.available) return !!(await withTimeout(db.once(`rooms/${id}/owner`), 5000));
+    return !(await withTimeout(db.once(`rooms/${id}/deleted`), 5000));
+  } catch { return true; } // нет связи: не выбрасываем комнату из списка
+}
+
 let homeUnsub = null;
-function showHome() {
+let homeSeq = 0;
+async function showHome() {
+  onHome = true;
+  const seq = ++homeSeq;
   $('#bar').hidden = true;
+  homeUnsub?.();
+  homeUnsub = null;
   const fmt = (t) => new Date(t).toLocaleString('ru-RU', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
+  const adult = auth.available ? isAdult() : true; // в старом режиме создавать может любой
+  const view = $('#view');
+  const top = [h('div', { class: 'logo' }, '🎲'), h('h1', {}, 'Дали')];
+
+  // Комнаты, куда этот браузер заходил по ссылке ребёнка: оставляем только живые.
   const joined = joinedRooms();
+  view.replaceChildren(h('div', { class: 'welcome' }, ...top, h('p', {}, '⏳')));
+  const alive = [];
+  for (const j of joined) if (await roomAlive(j.id)) alive.push(j);
+  if (seq !== homeSeq) return;
+  store.put('dali.joined', alive);
+
   const listBox = h('div');
+  const playBtn = h('button', { class: 'big-btn huge', hidden: true }, '▶️ Играть');
   const renderList = (rooms) => {
-    const ids = new Set(rooms.map((r) => r.id));
-    const kidRooms = joined.filter((j) => !ids.has(j.id));
+    const own = new Set(rooms.map((r) => r.id));
+    const kidRooms = alive.filter((j) => !own.has(j.id));
     playBtn.hidden = !kidRooms.length;
     if (kidRooms.length) playBtn.onclick = () => { location.href = '?r=' + kidRooms[0].id; };
-    newBtn.className = 'big-btn' + (kidRooms.length ? ' ghost' : '');
     listBox.replaceChildren(rooms.length
       ? h('div', { class: 'room-list' },
         h('h3', {}, 'Мои комнаты'),
@@ -169,35 +225,35 @@ function showHome() {
           h('button', { class: 'small-btn go', onclick: () => { location.href = '?r=' + r.id; } }, '▶ Войти'),
           h('button', { class: 'small-btn ghost', title: 'Удалить комнату', onclick: () => confirmDelete(r.id) }, '🗑️'),
         )))
-      : '');
+      : adult ? h('p', { class: 'hint' }, 'Создайте комнату и отправьте ссылку ребёнку.') : '');
   };
-  const playBtn = h('button', { class: 'big-btn huge', hidden: true }, '▶️ Играть');
-  const newBtn = h('button', {
-    class: 'big-btn',
-    onclick: async () => { newBtn.disabled = true; const id = await createRoom(); newBtn.disabled = false; if (id) showShare(id, true); else showHome(); },
-  }, '➕ Новая комната');
 
-  let account = null;
-  if (auth.available && isAdult()) {
-    account = h('div', { class: 'account' }, '👤 ' + (user.name || 'Вы вошли'),
-      h('button', { class: 'small-btn ghost', onclick: async () => { await auth.signOut(); user = await auth.ready(); showHome(); } }, 'Выйти'));
-  } else if (auth.available) {
-    account = h('div', { class: 'account' },
-      h('button', { class: 'small-btn', onclick: async () => { if (await signInGoogle()) showHome(); } }, '🔑 Войти через Google'),
-      h('span', {}, myRooms().length ? 'Войдите, чтобы ваши комнаты были видны на всех устройствах' : 'Для взрослых: свои комнаты на всех устройствах'));
+  let body;
+  if (adult) {
+    const newBtn = h('button', {
+      class: 'big-btn',
+      onclick: async () => {
+        newBtn.disabled = true;
+        const id = await createRoom();
+        newBtn.disabled = false;
+        if (id) showShare(id, true);
+      },
+    }, '➕ Новая комната');
+    const account = auth.available
+      ? h('div', { class: 'account' }, '👤 ' + (user.name || 'Вы вошли'),
+        h('button', { class: 'small-btn ghost', onclick: async () => { await auth.signOut(); user = await auth.ready(); showHome(); } }, 'Выйти'))
+      : null;
+    body = [playBtn, newBtn, listBox, account];
+  } else {
+    // не вошёл: ребёнку только «Играть» (если есть живая комната), взрослому — вход
+    const kidHint = h('p', { class: 'hint big' }, '🔗 Открой ссылку, которую прислал взрослый');
+    const signBtn = h('button', { class: 'big-btn' + (alive.length ? ' ghost' : ''), onclick: signInGoogle }, '🔑 Войти через Google');
+    body = [playBtn, alive.length ? null : kidHint,
+      h('div', { class: 'adult-box' }, h('p', {}, 'Для взрослых: войдите, чтобы создавать комнаты и видеть их на всех устройствах.'), signBtn)];
   }
+  view.replaceChildren(h('div', { class: 'welcome' }, ...top,
+    h('p', {}, 'Игры для двоих: взрослый создаёт комнату, ребёнок заходит по ссылке'), ...body));
 
-  $('#view').replaceChildren(
-    h('div', { class: 'welcome' },
-      h('div', { class: 'logo' }, '🎲'),
-      h('h1', {}, 'Дали'),
-      h('p', {}, 'Игры для двоих: взрослый создаёт комнату, ребёнок заходит по ссылке'),
-      playBtn, newBtn, listBox, account,
-    ),
-  );
-
-  homeUnsub?.();
-  homeUnsub = null;
   if (auth.available && isAdult()) {
     homeUnsub = db.onValue(`owners/${user.uid}/rooms`, (v) => renderList(
       Object.entries(v || {}).map(([id, at]) => ({ id, at })).sort((a, b) => b.at - a.at)));
@@ -234,6 +290,7 @@ function showDeleted(id) {
 }
 
 async function startRoom(id) {
+  onHome = false;
   const devRole = db.mode === 'local' && new URLSearchParams(location.search).get('as');
   let isHost;
   if (auth.available && user) {

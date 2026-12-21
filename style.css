@@ -210,3 +210,7 @@ button.avatar.me { cursor: pointer; }
 .custom-item span { flex: 1; text-align: left; font-weight: 700; }
 
 .account { margin-top: 18px; display: flex; gap: 10px; align-items: center; justify-content: center; flex-wrap: wrap; color: #7a6a3a; font-size: 15px; }
+.hint { color: #7a6a3a; }
+.hint.big { font-size: 22px; margin-top: 10px; }
+.adult-box { margin-top: 26px; padding: 16px 20px; border-radius: 18px; background: #fff7dc; max-width: 520px; display: flex; flex-direction: column; align-items: center; gap: 10px; }
+.adult-box p { margin: 0; color: #7a6a3a; font-size: 15px; }
