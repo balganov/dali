@@ -4,10 +4,10 @@ const SIZES = [6, 14, 30];
 const W = 1600, H = 1000; // логический размер листа, одинаковый у обоих
 
 export function mount(el, ctx) {
-  const { db, base, h, sound, say } = ctx;
+  const { db, base, h, sound } = ctx;
   const path = base + '/draw';
   const clientId = Math.random().toString(36).slice(2, 10);
-  let color = ctx.me === 'son' ? '#ff3b30' : '#00b7ff';
+  let color = ctx.me === 'kid' ? '#ff3b30' : '#00b7ff';
   let size = SIZES[1];
   let strokes = [];
   let gen = null;
@@ -24,7 +24,7 @@ export function mount(el, ctx) {
     class: 'tool', title: 'Очистить', onclick: () => {
       if (!armed) {
         trash.classList.add('armed'); trash.textContent = '❓';
-        say('Нажми ещё раз, чтобы стереть всё');
+        sound('wrong');
         armed = setTimeout(() => { armed = null; trash.classList.remove('armed'); trash.textContent = '🗑️'; }, 3000);
         return;
       }

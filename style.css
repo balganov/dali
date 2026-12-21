@@ -104,3 +104,82 @@ button:active { transform: scale(0.95); }
   .sep { display: none; }
   .hero-grid { grid-template-columns: repeat(2, 1fr); }
 }
+
+/* ---------- главная: комнаты ---------- */
+.welcome { overflow: auto; padding: 20px 0; }
+.big-btn.huge { font-size: 40px; padding: 26px 60px; }
+.room-list { margin-top: 26px; width: min(720px, 94vw); background: #fff; border-radius: 24px; padding: 14px 18px; box-shadow: 0 6px 0 #e8dcb0; text-align: left; }
+.room-list h3 { margin: 4px 0 10px; font-size: 22px; }
+.room-row { display: flex; align-items: center; gap: 8px; padding: 8px 0; border-top: 2px solid #f3ecd2; }
+.room-row:first-of-type { border-top: none; }
+.room-name { flex: 1; font-size: 18px; font-weight: 700; }
+.small-btn { font-size: 18px; font-weight: 800; padding: 10px 16px; border-radius: 16px; background: #fff3c4; box-shadow: 0 4px 0 #e6d08a; }
+.small-btn.go { background: #00c2a8; color: #fff; box-shadow: 0 4px 0 #008f7c; }
+.small-btn.ghost { background: #f1f1f1; box-shadow: 0 4px 0 #d6d6d6; }
+
+/* ---------- морской бой ---------- */
+.sea-boards { display: flex; gap: 28px; align-items: flex-start; justify-content: center; flex-wrap: wrap; }
+.sea-side { display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.sea-title { font-size: 22px; font-weight: 800; }
+.sea-grid { display: grid; grid-template-columns: repeat(9, var(--s)); gap: 3px; --s: min(6.2vh, 6vw); }
+.sea-side.small .sea-grid { --s: min(4vh, 4vw); }
+.sea-grid .lbl { display: grid; place-items: center; font-size: calc(var(--s) * .4); font-weight: 800; color: #a08a4a; }
+.sea-cell { width: var(--s); height: var(--s); border-radius: 8px; background: #b3e5fc; font-size: calc(var(--s) * .55); display: grid; place-items: center; padding: 0; }
+.sea-cell.ship { background: #546e7a; }
+.sea-cell.miss { background: #e1f5fe; color: #0277bd; }
+.sea-cell.hit { background: #ffcc80; animation: popin .3s; }
+.sea-cell.sunk { background: #5d4037; }
+.sea-cell.target:hover { background: #81d4fa; }
+.sea-grid.enemy .sea-cell.target { cursor: crosshair; }
+
+/* ---------- загадки ---------- */
+.riddle-text { font-size: 30px; font-weight: 700; background: #fff; padding: 20px 28px; border-radius: 24px; max-width: 900px; text-align: center; box-shadow: 0 6px 0 #e8dcb0; line-height: 1.35; }
+.riddle-answer { font-size: 16px; color: #8a7a4a; }
+.riddle-grid { display: grid; grid-template-columns: repeat(2, minmax(140px, 220px)); gap: 20px; }
+.riddle-grid.small { grid-template-columns: repeat(4, 90px); gap: 12px; }
+.riddle-opt { aspect-ratio: 1; border-radius: 28px; background: #fff; font-size: min(14vh, 110px); box-shadow: 0 8px 0 #e8dcb0; display: grid; place-items: center; padding: 0; }
+.riddle-grid.small .riddle-opt { font-size: 52px; border-radius: 18px; }
+.riddle-opt.wrong { opacity: .25; filter: grayscale(1); animation: shake .4s; }
+.riddle-opt.right { background: #c8f7c5; outline: 8px solid #2ecc40; animation: pulse 1s infinite; }
+.riddle-input { width: 100%; font: inherit; font-size: 20px; padding: 12px; border-radius: 14px; border: 3px solid #ffd54f; margin: 6px 0; }
+.emoji-pick { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; max-height: 220px; overflow: auto; }
+.emoji-pick button { font-size: 32px; width: 54px; height: 54px; border-radius: 12px; background: #f6f6f6; }
+.emoji-pick button.on { background: #ffd54f; outline: 3px solid #ffb400; }
+
+/* ---------- шифры ---------- */
+.game-cipher { gap: 12px; }
+.cipher-pic { font-size: min(20vh, 150px); line-height: 1.1; }
+.cipher-code { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
+.code-ch { min-width: 64px; height: 72px; display: grid; place-items: center; background: #fff; border-radius: 16px; font-size: 42px; font-weight: 900; box-shadow: 0 5px 0 #e8dcb0; padding: 0 8px; }
+.code-ch.num { color: #7e57c2; }
+.legend { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin-top: 12px; max-width: 900px; }
+.legend span { background: #ede7f6; padding: 6px 12px; border-radius: 12px; font-size: 24px; }
+.legend.abc span { font-size: 16px; padding: 4px 7px; display: flex; gap: 4px; }
+.legend b { color: #5e35b1; }
+.slots { display: flex; gap: 8px; }
+.slot { width: 62px; height: 70px; border-radius: 14px; background: #fff; border: 4px dashed #b39ddb; font-size: 38px; font-weight: 900; }
+.slots.solved .slot { background: #c8f7c5; border-style: solid; border-color: #2ecc40; animation: pulse 1s infinite; }
+.slots.bad .slot { animation: shake .4s; border-color: #ff5a5f; }
+.tiles { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; max-width: 760px; }
+.tile { width: 64px; height: 64px; border-radius: 16px; background: #7e57c2; color: #fff; font-size: 34px; font-weight: 900; box-shadow: 0 5px 0 #4d2c91; }
+.tile.used { visibility: hidden; }
+.modes { margin-top: 6px; }
+
+/* ---------- квест ---------- */
+.game-quest { gap: 8px; }
+.quest-head { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; justify-content: center; }
+.quest-head .who { font-size: 22px; font-weight: 800; }
+.levels { display: flex; gap: 8px; }
+.lvl { width: 48px; height: 48px; border-radius: 50%; background: #fff; font-size: 20px; font-weight: 900; box-shadow: 0 4px 0 #e0c060; }
+.lvl.on { background: #ffb400; color: #fff; }
+.quest-stage { position: relative; flex: 1; width: 100%; min-height: 0; display: grid; place-items: center; }
+.quest-canvas { border-radius: 16px; box-shadow: 0 6px 0 #1c262b; }
+.quest-overlay { position: absolute; inset: 0; display: grid; place-items: center; background: rgba(0,0,0,.35); border-radius: 16px; }
+.quest-overlay[hidden] { display: none; }
+.quest-win { background: #fff; padding: 24px 40px; border-radius: 28px; text-align: center; font-size: 28px; font-weight: 800; display: flex; flex-direction: column; gap: 12px; align-items: center; }
+.quest-win .big { font-size: 80px; }
+.pads { display: flex; justify-content: space-between; width: 100%; max-width: 1100px; padding: 0 10px; }
+.pad-group { display: flex; gap: 14px; }
+.pad { width: 96px; height: 80px; border-radius: 24px; background: #fff; font-size: 40px; font-weight: 900; box-shadow: 0 6px 0 #e0c060; touch-action: none; user-select: none; }
+.pad:active { background: #ffe082; }
+@media (max-height: 700px) { .pad { height: 62px; width: 80px; font-size: 32px; } }

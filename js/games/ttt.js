@@ -1,21 +1,21 @@
-// Крестики-нолики 3×3. Сын ставит ❌, папа ⭕.
+// Крестики-нолики 3×3. Ребёнок ставит ✖, взрослый ◯.
 const LINES = [[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]];
-const MARK = { son: '✖', dad: '◯' };
+const MARK = { kid: '✖', host: '◯' };
 
-function fresh(starter = 'son', score = { son: 0, dad: 0 }) {
+function fresh(starter = 'kid', score = { kid: 0, host: 0 }) {
   return { board: '---------', turn: starter, starter, winner: null, line: null, score };
 }
 
 function judge(board) {
   for (const l of LINES) {
     const [a, b, c] = l;
-    if (board[a] !== '-' && board[a] === board[b] && board[a] === board[c]) return { who: board[a] === 'x' ? 'son' : 'dad', line: l };
+    if (board[a] !== '-' && board[a] === board[b] && board[a] === board[c]) return { who: board[a] === 'x' ? 'kid' : 'host', line: l };
   }
   return board.includes('-') ? null : { who: 'draw', line: null };
 }
 
 export function mount(el, ctx) {
-  const { db, base, me, h, PLAYERS, say, sound, confetti, addStar } = ctx;
+  const { initLater, db, base, me, h, PLAYERS, sound, confetti, addStar } = ctx;
   const path = base + '/ttt';
   let state = null;
   let lastWinner = null;
@@ -35,12 +35,12 @@ export function mount(el, ctx) {
 
   function play(i) {
     if (!state || state.winner || state.turn !== me || state.board[i] !== '-') {
-      if (state && !state.winner && state.turn !== me) say('Сейчас ходит ' + (me === 'son' ? 'папа' : 'сын'));
+      if (state && !state.winner && state.turn !== me) sound('wrong');
       return;
     }
-    const board = state.board.slice(0, i) + (me === 'son' ? 'x' : 'o') + state.board.slice(i + 1);
+    const board = state.board.slice(0, i) + (me === 'kid' ? 'x' : 'o') + state.board.slice(i + 1);
     const res = judge(board);
-    const next = { ...state, board, turn: me === 'son' ? 'dad' : 'son' };
+    const next = { ...state, board, turn: me === 'kid' ? 'host' : 'kid' };
     if (res) {
       next.winner = res.who;
       next.line = res.line;
@@ -53,25 +53,25 @@ export function mount(el, ctx) {
 
   function restart() {
     sound('tap');
-    const starter = state?.starter === 'son' ? 'dad' : 'son';
-    db.set(path, fresh(starter, state?.score || { son: 0, dad: 0 }));
+    const starter = state?.starter === 'kid' ? 'host' : 'kid';
+    db.set(path, fresh(starter, state?.score || { kid: 0, host: 0 }));
   }
 
   const unsub = db.onValue(path, (s) => {
-    if (!s) { db.set(path, fresh()); return; }
+    if (!s || !['host', 'kid'].includes(s.turn)) { initLater(path, (v) => v && ['host', 'kid'].includes(v.turn), () => fresh()); return; }
     state = s;
     cells.forEach((c, i) => {
       const v = s.board[i];
-      c.textContent = v === 'x' ? MARK.son : v === 'o' ? MARK.dad : '';
-      c.style.color = v === 'x' ? PLAYERS.son.color : PLAYERS.dad.color;
+      c.textContent = v === 'x' ? MARK.kid : v === 'o' ? MARK.host : '';
+      c.style.color = v === 'x' ? PLAYERS.kid.color : PLAYERS.host.color;
       c.classList.toggle('filled', v !== '-');
       c.classList.toggle('win', !!s.line?.includes(i));
       c.classList.toggle('mine', !s.winner && s.turn === me && v === '-');
     });
     score.replaceChildren(
-      h('span', { style: `color:${PLAYERS.son.color}` }, `${PLAYERS.son.icon} `, h('span', { class: 'mark' }, MARK.son), ` ${s.score?.son || 0}`),
+      h('span', { style: `color:${PLAYERS.kid.color}` }, `${PLAYERS.kid.icon} `, h('span', { class: 'mark' }, MARK.kid), ` ${s.score?.kid || 0}`),
       h('span', {}, ' : '),
-      h('span', { style: `color:${PLAYERS.dad.color}` }, `${s.score?.dad || 0} `, h('span', { class: 'mark' }, MARK.dad), ` ${PLAYERS.dad.icon}`),
+      h('span', { style: `color:${PLAYERS.host.color}` }, `${s.score?.host || 0} `, h('span', { class: 'mark' }, MARK.host), ` ${PLAYERS.host.icon}`),
     );
     again.hidden = !s.winner;
     if (s.winner) {
@@ -79,17 +79,16 @@ export function mount(el, ctx) {
       turnBox.textContent = txt;
       turnBox.style.setProperty('--c', s.winner === 'draw' ? '#888' : PLAYERS[s.winner].color);
       if (!first && lastWinner !== s.winner) {
-        if (s.winner === 'draw') { say('Ничья! Звезда за игру!'); sound('star'); }
+        if (s.winner === 'draw') sound('star');
         else {
           sound('win'); confetti();
-          say(s.winner === me ? 'Ура, победа!' : (me === 'son' ? 'Папа выиграл. Звезда за игру!' : 'Сын выиграл!'));
         }
       }
     } else {
       const mine = s.turn === me;
       turnBox.replaceChildren(...(mine ? ['Твой ход ', h('span', { class: 'mark' }, MARK[me])] : [`Ходит ${PLAYERS[s.turn].icon}`]));
       turnBox.style.setProperty('--c', PLAYERS[s.turn].color);
-      if (mine && lastTurn !== null && lastTurn !== s.turn) say('Твой ход!');
+      if (mine && lastTurn !== null && lastTurn !== s.turn) sound('tap');
     }
     turnBox.classList.toggle('pulse', !s.winner && s.turn === me);
     lastWinner = s.winner;

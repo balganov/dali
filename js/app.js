@@ -1,131 +1,180 @@
 import { db } from './sync.js';
-import { say, sound, confetti, toggleMute, isMuted } from './fx.js';
+import { sound, confetti, toggleMute, isMuted } from './fx.js';
 import * as ttt from './games/ttt.js';
 import * as draw from './games/draw.js';
 import * as hero from './games/hero.js';
+import * as sea from './games/sea.js';
+import * as riddle from './games/riddle.js';
+import * as cipher from './games/cipher.js';
+import * as quest from './games/quest.js';
 
 const GAMES = [
   { id: 'ttt', icon: '✖️⭕', title: 'Крестики', color: '#ff8a65', mod: ttt },
   { id: 'draw', icon: '🎨', title: 'Рисуем', color: '#4fc3f7', mod: draw },
   { id: 'hero', icon: '🦸', title: 'Покажи героя', color: '#ba68c8', mod: hero },
-  { id: 'chess', icon: '♟️', title: 'Шахматы', color: '#90a4ae' },
-  { id: 'sea', icon: '🚢', title: 'Морской бой', color: '#90a4ae' },
-  { id: 'riddle', icon: '❓', title: 'Загадки', color: '#90a4ae' },
-  { id: 'rebus', icon: '🧩', title: 'Ребусы', color: '#90a4ae' },
-  { id: 'quest', icon: '🔥💧', title: 'Квест', color: '#90a4ae' },
+  { id: 'sea', icon: '🚢', title: 'Морской бой', color: '#26a69a', mod: sea },
+  { id: 'riddle', icon: '❓', title: 'Загадки', color: '#ffb300', mod: riddle },
+  { id: 'cipher', icon: '🔐', title: 'Шифры', color: '#7e57c2', mod: cipher },
+  { id: 'quest', icon: '🔥💧', title: 'Квест', color: '#ef5350', mod: quest },
 ];
-const SPOKEN = { ttt: 'Крестики-нолики!', draw: 'Рисуем вместе!', hero: 'Покажи героя!' };
 export const PLAYERS = {
-  dad: { icon: '👨', name: 'Папа', color: '#3d7bff' },
-  son: { icon: '🦸', name: 'Сын', color: '#ff5a5f' },
+  host: { icon: '🧑', name: 'Взрослый', color: '#3d7bff' },
+  kid: { icon: '🦸', name: 'Ребёнок', color: '#ff5a5f' },
 };
 
 const $ = (sel, el = document) => el.querySelector(sel);
-const h = (tag, attrs = {}, ...kids) => {
+export const h = (tag, attrs = {}, ...kids) => {
   const el = document.createElement(tag);
   for (const [k, v] of Object.entries(attrs)) {
+    if (v == null || v === false) continue;
     if (k.startsWith('on')) el.addEventListener(k.slice(2), v);
     else if (k === 'style') el.style.cssText = v;
-    else el.setAttribute(k, v);
+    else el.setAttribute(k, v === true ? '' : v);
   }
-  for (const kid of kids.flat()) if (kid != null) el.append(kid);
+  for (const kid of kids.flat()) if (kid != null && kid !== false) el.append(kid);
   return el;
 };
-export { h };
 
-const params = new URLSearchParams(location.search);
-let room = params.get('r');
+// Комнаты, которые создал этот браузер (значит, здесь взрослый), и комнаты, куда заходили по ссылке.
+const store = {
+  get(key) { try { return JSON.parse(localStorage.getItem(key) || '[]'); } catch { return []; } },
+  put(key, list) { localStorage.setItem(key, JSON.stringify(list.slice(0, 8))); },
+};
+const myRooms = () => store.get('dali.rooms');
+const joinedRooms = () => store.get('dali.joined');
+const roomLink = (id) => location.origin + location.pathname + '?r=' + id;
+const newRoomId = () =>
+  Array.from(crypto.getRandomValues(new Uint8Array(12)), (b) => 'abcdefghijkmnpqrstuvwxyz23456789'[b % 32]).join('');
 
-// Без комнаты: папа попадает на приветствие, а если комната уже была — сразу в неё.
-if (!room) {
-  const saved = localStorage.getItem('dali.myRoom');
-  if (saved) location.replace('?r=' + saved);
-  else showWelcome();
-} else {
-  startRoom(room);
+// Перенос со старой версии: тогда комната была одна и роли назывались dad/son.
+const oldRoom = localStorage.getItem('dali.myRoom');
+if (oldRoom) {
+  const role = localStorage.getItem('dali.role.' + oldRoom);
+  if (role === 'dad') store.put('dali.rooms', [{ id: oldRoom, at: Date.now() }, ...myRooms()]);
+  else store.put('dali.joined', [{ id: oldRoom, at: Date.now() }, ...joinedRooms()]);
+  localStorage.removeItem('dali.myRoom');
 }
 
-function showWelcome() {
+const room = new URLSearchParams(location.search).get('r');
+if (room && /^[a-z0-9]{8,20}$/.test(room)) startRoom(room);
+else showHome();
+
+function createRoom() {
+  const id = newRoomId();
+  store.put('dali.rooms', [{ id, at: Date.now() }, ...myRooms()]);
+  db.set(`rooms/${id}/created`, Date.now());
+  return id;
+}
+
+function showHome() {
   $('#bar').hidden = true;
+  const fmt = (t) => new Date(t).toLocaleString('ru-RU', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
+  const mine = myRooms();
+  const joined = joinedRooms().filter((j) => !mine.some((m) => m.id === j.id));
+
+  const mineList = mine.length
+    ? h('div', { class: 'room-list' },
+      h('h3', {}, 'Мои комнаты'),
+      mine.map((r) => h('div', { class: 'room-row' },
+        h('span', { class: 'room-name' }, 'Комната от ' + fmt(r.at)),
+        h('button', { class: 'small-btn', onclick: () => showShare(r.id) }, '🔗 Ссылка'),
+        h('button', { class: 'small-btn go', onclick: () => { location.href = '?r=' + r.id; } }, '▶ Войти'),
+        h('button', {
+          class: 'small-btn ghost', title: 'Убрать из списка',
+          onclick: () => { store.put('dali.rooms', myRooms().filter((x) => x.id !== r.id)); showHome(); },
+        }, '✕'),
+      )))
+    : null;
+
   $('#view').replaceChildren(
     h('div', { class: 'welcome' },
       h('div', { class: 'logo' }, '🎲'),
       h('h1', {}, 'Дали'),
-      h('p', {}, 'Игры для папы и сына по ссылке'),
+      h('p', {}, 'Игры для двоих: взрослый создаёт комнату, ребёнок заходит по ссылке'),
+      joined.length
+        ? h('button', { class: 'big-btn huge', onclick: () => { location.href = '?r=' + joined[0].id; } }, '▶️ Играть')
+        : null,
       h('button', {
-        class: 'big-btn', onclick: () => {
-          const id = Array.from(crypto.getRandomValues(new Uint8Array(12)), (b) => 'abcdefghijkmnpqrstuvwxyz23456789'[b % 32]).join('');
-          localStorage.setItem('dali.myRoom', id);
-          localStorage.setItem('dali.role.' + id, 'dad');
-          location.href = '?r=' + id;
-        },
-      }, '🎮 Создать нашу комнату'),
+        class: 'big-btn' + (joined.length ? ' ghost' : ''),
+        onclick: () => { const id = createRoom(); showShare(id, true); },
+      }, '➕ Новая комната'),
+      mineList,
     ),
   );
 }
 
 function startRoom(id) {
-  localStorage.setItem('dali.myRoom', id);
-  // Кто открыл ссылку впервые и не создавал комнату, тот сын. Ничего выбирать не нужно.
-  const roleKey = 'dali.role.' + id;
-  const me = localStorage.getItem(roleKey) || 'son';
-  localStorage.setItem(roleKey, me);
-  const other = me === 'dad' ? 'son' : 'dad';
+  const devRole = db.mode === 'local' && new URLSearchParams(location.search).get('as');
+  const isHost = devRole ? devRole === 'host' : myRooms().some((r) => r.id === id);
+  const me = isHost ? 'host' : 'kid';
+  const other = isHost ? 'kid' : 'host';
+  if (!isHost) store.put('dali.joined', [{ id, at: Date.now() }, ...joinedRooms().filter((j) => j.id !== id)]);
   const base = 'rooms/' + id;
 
   const ctx = {
-    db, base, me, other, PLAYERS, h, say, sound, confetti,
+    db, base, me, other, PLAYERS, h, sound, confetti, isHost,
     addStar: (n = 1) => db.transaction(base + '/stars', (v) => (v || 0) + n),
+    // Начальное состояние игры создаёт взрослый. Ребёнок делает это сам, только если
+    // через 1,5 секунды состояния всё ещё нет (взрослый не в сети). Транзакция не затрёт чужое.
+    initLater: (path, valid, make) => {
+      const run = () => db.transaction(path, (cur) => (valid(cur) ? cur : make(cur)));
+      if (isHost) run(); else setTimeout(run, 1500);
+    },
   };
 
-  // Присутствие: раз в 5 секунд отмечаемся.
   const beat = () => db.set(`${base}/presence/${me}`, Date.now());
   beat();
   setInterval(beat, 5000);
 
   buildBar(ctx, id);
 
-  let current = null; // { id, cleanup }
-  db.onValue(base + '/game', (gameId) => {
-    if (current && current.id === gameId) return;
-    current?.cleanup?.();
-    const view = $('#view');
+  const view = $('#view');
+  let current = { id: undefined };
+  const show = (gameId) => {
+    if (current.id === gameId) return;
+    try { current.cleanup?.(); } catch (e) { console.error(e); }
     view.replaceChildren();
-    const game = GAMES.find((g) => g.id === gameId && g.mod);
+    const game = GAMES.find((g) => g.id === gameId);
     if (!game) {
       current = { id: null };
       showMenu(ctx, view);
       return;
     }
-    if (SPOKEN[game.id]) say(SPOKEN[game.id]);
     const wrap = h('div', { class: 'game game-' + game.id });
     view.append(wrap);
-    current = { id: game.id, cleanup: game.mod.mount(wrap, ctx) };
-  });
+    try {
+      current = { id: game.id, cleanup: game.mod.mount(wrap, ctx) };
+    } catch (e) {
+      console.error(e);
+      current = { id: null };
+      view.replaceChildren();
+      showMenu(ctx, view);
+    }
+  };
+  show(null); // меню видно сразу, ещё до ответа базы
+  db.onValue(base + '/game', (g) => show(g || null));
 }
 
 function buildBar(ctx, id) {
-  const { base, me } = ctx;
+  const { base, me, isHost, db } = ctx;
   const bar = $('#bar');
   bar.hidden = false;
   const avatars = Object.entries(PLAYERS).map(([key, p]) =>
-    h('div', { class: 'avatar' + (key === me ? ' me' : ''), 'data-p': key, style: `--c:${p.color}` },
+    h('div', { class: 'avatar' + (key === me ? ' me' : ''), 'data-p': key, style: `--c:${p.color}`, title: p.name },
       h('span', { class: 'face' }, p.icon), h('span', { class: 'dot' })),
   );
   const starNum = h('span', { class: 'num' }, '0');
   const stars = h('div', { class: 'stars', title: 'Наши звёзды' }, '⭐', starNum);
   const muteBtn = h('button', { class: 'icon-btn', title: 'Звук', onclick: () => { muteBtn.textContent = toggleMute() ? '🔇' : '🔊'; } }, isMuted() ? '🔇' : '🔊');
   const homeBtn = h('button', { class: 'icon-btn', title: 'Все игры', onclick: () => { sound('tap'); db.set(base + '/game', null); } }, '🏠');
-  const shareBtn = me === 'dad'
-    ? h('button', { class: 'icon-btn', title: 'Ссылка для сына', onclick: () => showShare(id) }, '🔗')
-    : null;
-  bar.replaceChildren(...[homeBtn, h('div', { class: 'players' }, avatars), stars, h('div', { class: 'spacer' }), shareBtn, muteBtn].filter(Boolean));
+  const shareBtn = isHost ? h('button', { class: 'icon-btn', title: 'Ссылка для ребёнка', onclick: () => showShare(id) }, '🔗') : null;
+  const exitBtn = isHost ? h('button', { class: 'icon-btn', title: 'Мои комнаты', onclick: () => { location.href = location.pathname; } }, '🚪') : null;
+  bar.replaceChildren(homeBtn, h('div', { class: 'players' }, avatars), stars, h('div', { class: 'spacer' }), ...[shareBtn, muteBtn, exitBtn].filter(Boolean));
 
   db.onValue(base + '/presence', (p) => {
     const now = Date.now();
     for (const el of bar.querySelectorAll('.avatar')) {
-      const ts = p?.[el.dataset.p] || 0;
-      el.classList.toggle('online', now - ts < 20000);
+      el.classList.toggle('online', now - (p?.[el.dataset.p] || 0) < 20000);
     }
   });
   let lastStars = null;
@@ -145,37 +194,33 @@ function buildBar(ctx, id) {
 function showMenu(ctx, view) {
   const cards = GAMES.map((g) =>
     h('button', {
-      class: 'card' + (g.mod ? '' : ' locked'), style: `--c:${g.color}`,
-      onclick: () => {
-        if (!g.mod) { sound('wrong'); say('Эта игра скоро появится'); return; }
-        sound('pop');
-        ctx.db.set(ctx.base + '/game', g.id);
-      },
+      class: 'card', style: `--c:${g.color}`,
+      onclick: () => { sound('pop'); ctx.db.set(ctx.base + '/game', g.id); },
     },
     h('span', { class: 'card-icon' }, g.icon),
-    h('span', { class: 'card-title' }, g.title),
-    g.mod ? null : h('span', { class: 'lock' }, '🔒')),
+    h('span', { class: 'card-title' }, g.title)),
   );
   view.append(h('div', { class: 'menu' }, cards));
 }
 
-function showShare(id) {
-  const url = location.origin + location.pathname + '?r=' + id;
-  const close = () => modal.remove();
+function showShare(id, isNew = false) {
+  const url = roomLink(id);
+  const close = () => { modal.remove(); if (isNew) location.href = '?r=' + id; };
+  const linkInput = h('input', { class: 'link', readonly: true, value: url, onclick: (e) => e.target.select() });
   const copyBtn = h('button', {
     class: 'big-btn', onclick: async () => {
       try { await navigator.clipboard.writeText(url); copyBtn.textContent = '✅ Скопировано'; }
-      catch { copyBtn.textContent = 'Выделите ссылку выше'; }
+      catch { linkInput.select(); copyBtn.textContent = 'Нажмите Ctrl+C'; }
     },
   }, '📋 Скопировать');
   const modal = h('div', { class: 'modal', onclick: (e) => e.target === modal && close() },
     h('div', { class: 'modal-box' },
-      h('h2', {}, 'Ссылка для сына'),
-      h('p', {}, 'Отправьте её в чат звонка. Сын откроет и сразу попадёт в комнату. Ссылка всегда одна и та же.'),
-      h('input', { class: 'link', readonly: '', value: url, onclick: (e) => e.target.select() }),
-      h('div', { class: 'row' }, copyBtn, h('button', { class: 'big-btn ghost', onclick: close }, 'Закрыть')),
+      h('h2', {}, isNew ? '🎉 Комната готова!' : 'Ссылка для ребёнка'),
+      h('p', {}, 'Отправьте ссылку в чат звонка. Ребёнок откроет её и сразу попадёт в эту комнату.'),
+      linkInput,
+      h('div', { class: 'row' }, copyBtn, h('button', { class: 'big-btn ghost', onclick: close }, isNew ? '▶ В комнату' : 'Закрыть')),
       db.mode === 'local'
-        ? h('p', { class: 'warn' }, 'Сейчас локальный режим: игра работает только между вкладками этого браузера. Для игры по интернету нужно подключить Firebase.')
+        ? h('p', { class: 'warn' }, 'Локальный режим: игра работает только между вкладками этого браузера.')
         : null,
     ));
   document.body.append(modal);

@@ -100,5 +100,7 @@ async function makeFirebase(config) {
   };
 }
 
-const hasConfig = firebaseConfig && firebaseConfig.databaseURL;
+// На localhost всегда локальный режим, чтобы проверка не трогала настоящую базу.
+const isDev = ['localhost', '127.0.0.1'].includes(location.hostname);
+const hasConfig = !isDev && firebaseConfig && firebaseConfig.databaseURL;
 export const db = hasConfig ? await makeFirebase(firebaseConfig) : makeLocal();

@@ -20,7 +20,7 @@ function heroCard(h, hero, big = false) {
 }
 
 export function mount(el, ctx) {
-  const { db, base, me, h, PLAYERS, say, sound, confetti, addStar } = ctx;
+  const { initLater, db, base, me, h, PLAYERS, sound, confetti, addStar } = ctx;
   const path = base + '/hero';
   let state = null;
   let first = true;
@@ -30,7 +30,7 @@ export function mount(el, ctx) {
   function render(s) {
     const showing = s.shower === me;
     const hero = HEROES[s.card];
-    const guesser = s.shower === 'son' ? 'dad' : 'son';
+    const guesser = s.shower === 'kid' ? 'host' : 'kid';
     const header = h('div', { class: 'turn', style: `--c:${PLAYERS[s.shower].color}` },
       showing ? '🙈 Покажи этого героя!' : `🤔 Угадай, кого показывает ${PLAYERS[s.shower].icon}`);
     const body = [];
@@ -65,18 +65,17 @@ export function mount(el, ctx) {
     }
   }
   function next() { sound('tap'); db.set(path, newRound(state.shower, state.round, state.card)); }
-  function swap() { sound('tap'); db.set(path, newRound(state.shower === 'son' ? 'dad' : 'son', state.round, state.card)); }
+  function swap() { sound('tap'); db.set(path, newRound(state.shower === 'kid' ? 'host' : 'kid', state.round, state.card)); }
 
   const unsub = db.onValue(path, (s) => {
-    if (!s || s.card == null || !HEROES[s.card]) { db.set(path, newRound('son')); return; }
+    if (!s || s.card == null || !HEROES[s.card] || !['host', 'kid'].includes(s.shower)) { initLater(path, (v) => v && v.card != null && HEROES[v.card] && ['host', 'kid'].includes(v.shower), () => newRound('kid')); return; }
     state = s;
     render(s);
     if (!first && s.round !== lastRound) {
-      say(s.shower === me ? 'Покажи героя!' : 'Угадай героя!');
+      sound('pop');
     }
     if (!first && s.solved && !lastSolved) {
       sound('win'); confetti();
-      say(s.shower === me ? 'Угадали!' : 'Правильно! Это ' + HEROES[s.card].name);
     }
     first = false;
     lastRound = s.round;

@@ -4,29 +4,7 @@ export const isMuted = () => muted;
 export function toggleMute() {
   muted = !muted;
   localStorage.setItem('dali.muted', muted ? '1' : '0');
-  if (muted) speechSynthesis?.cancel();
   return muted;
-}
-
-let voice = null;
-function pickVoice() {
-  const vs = speechSynthesis?.getVoices() || [];
-  voice = vs.find((v) => v.lang?.toLowerCase().startsWith('ru')) || null;
-}
-if ('speechSynthesis' in window) {
-  pickVoice();
-  speechSynthesis.onvoiceschanged = pickVoice;
-}
-
-export function say(text) {
-  if (muted || !('speechSynthesis' in window)) return;
-  speechSynthesis.cancel();
-  const u = new SpeechSynthesisUtterance(text);
-  u.lang = 'ru-RU';
-  if (voice) u.voice = voice;
-  u.rate = 0.95;
-  u.pitch = 1.1;
-  speechSynthesis.speak(u);
 }
 
 let ctx = null;
@@ -50,6 +28,13 @@ export function sound(name) {
     if (name === 'tap') tone(880, 0, 0.06, 'sine', 0.08);
     if (name === 'wrong') { tone(220, 0, 0.18, 'sawtooth', 0.08); tone(180, 0.15, 0.25, 'sawtooth', 0.08); }
     if (name === 'win') [523, 659, 784, 1047].forEach((f, i) => tone(f, i * 0.12, 0.3, 'triangle'));
+    if (name === 'splash') { tone(300, 0, 0.15, 'sine', 0.1); tone(200, 0.08, 0.2, 'sine', 0.08); }
+    if (name === 'boom') { tone(120, 0, 0.35, 'sawtooth', 0.15); tone(80, 0.1, 0.4, 'square', 0.08); }
+    if (name === 'sink') [400, 300, 200, 120].forEach((f, i) => tone(f, i * 0.1, 0.2, 'sawtooth', 0.1));
+    if (name === 'gem') [1200, 1600].forEach((f, i) => tone(f, i * 0.06, 0.12, 'sine', 0.1));
+    if (name === 'jump') tone(500, 0, 0.08, 'square', 0.04);
+    if (name === 'die') [500, 350, 200].forEach((f, i) => tone(f, i * 0.08, 0.15, 'triangle', 0.12));
+    if (name === 'click') tone(1000, 0, 0.04, 'square', 0.05);
     if (name === 'star') [988, 1319].forEach((f, i) => tone(f, i * 0.09, 0.25, 'sine', 0.12));
   } catch { /* звук не обязателен */ }
 }
