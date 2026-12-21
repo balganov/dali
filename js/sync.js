@@ -35,6 +35,7 @@ function makeLocal() {
   let tree = load();
   const valueSubs = new Set();
   const childSubs = new Set();
+  const removedSubs = new Set();
 
   const notify = () => {
     for (const s of valueSubs) {
@@ -47,6 +48,11 @@ function makeLocal() {
         if (!s.seen.has(k)) { s.seen.add(k); s.cb(k, obj[k]); }
       }
       for (const k of [...s.seen]) if (!(k in obj)) s.seen.delete(k);
+    }
+    for (const s of removedSubs) {
+      const obj = getAt(tree, s.path) || {};
+      for (const k of [...s.known]) if (!(k in obj)) { s.known.delete(k); s.cb(k); }
+      for (const k of Object.keys(obj)) s.known.add(k);
     }
   };
   const commit = () => {
@@ -72,6 +78,19 @@ function makeLocal() {
       queueMicrotask(notify);
       return () => childSubs.delete(s);
     },
+    onChildRemoved(path, cb) {
+      const s = { path, cb, known: new Set(Object.keys(getAt(tree, path) || {})) };
+      removedSubs.add(s);
+      return () => removedSubs.delete(s);
+    },
+    async once(path) { fresh(); return getAt(tree, path); },
+    presence(path) {
+      const mark = () => { fresh(); setAt(tree, path, { t: Date.now() }); commit(); };
+      mark();
+      const timer = setInterval(mark, 15000);
+      addEventListener('pagehide', () => { fresh(); setAt(tree, path, null); commit(); });
+      return () => clearInterval(timer);
+    },
     async set(path, value) { fresh(); setAt(tree, path, value); commit(); },
     async update(path, obj) {
       fresh();
@@ -92,6 +111,24 @@ async function makeFirebase(config) {
     mode: 'firebase',
     onValue: (path, cb) => fb.onValue(r(path), (snap) => cb(snap.val())),
     onChildAdded: (path, cb) => fb.onChildAdded(r(path), (snap) => cb(snap.key, snap.val())),
+    onChildRemoved: (path, cb) => fb.onChildRemoved(r(path), (snap) => cb(snap.key)),
+    once: async (path) => (await fb.get(r(path))).val(),
+    // Присутствие: сервер сам удаляет отметку, как только соединение рвётся (закрыли вкладку).
+    presence(path) {
+      const me = r(path);
+      const mark = () => fb.set(me, { t: fb.serverTimestamp() });
+      const unsub = fb.onValue(r('.info/connected'), (snap) => {
+        if (!snap.val()) return;
+        fb.onDisconnect(me).remove().then(mark);
+      });
+      const timer = setInterval(mark, 15000);
+      const leave = () => fb.remove(me);
+      const back = () => { if (document.visibilityState === 'visible') mark(); };
+      addEventListener('pagehide', leave);
+      addEventListener('pageshow', mark);
+      document.addEventListener('visibilitychange', back);
+      return () => { unsub(); clearInterval(timer); removeEventListener('pagehide', leave); removeEventListener('pageshow', mark); document.removeEventListener('visibilitychange', back); };
+    },
     set: (path, value) => fb.set(r(path), value),
     update: (path, obj) => fb.update(r(path), obj),
     push: async (path, value) => (await fb.push(r(path), value)).key,

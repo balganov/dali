@@ -149,7 +149,8 @@ export function mount(el, ctx) {
     const os = s.shots[other];
     if (!first && prevOtherShots && os !== prevOtherShots) {
       const diff = [...os].findIndex((ch, i) => ch !== prevOtherShots[i]);
-      sound(diff >= 0 && os[diff] === 'x' ? 'boom' : 'splash');
+      const sankNow = sunkShips(s.fleet[me], os).length > sunkShips(s.fleet[me], prevOtherShots).length;
+      sound(sankNow ? 'sink' : diff >= 0 && os[diff] === 'x' ? 'boom' : 'splash');
     }
     const ms = s.shots[me];
     if (!first && state && ms !== state.shots[me]) {

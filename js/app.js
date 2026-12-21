@@ -18,7 +18,7 @@ const GAMES = [
   { id: 'quest', icon: '🔥💧', title: 'Квест', color: '#ef5350', mod: quest },
 ];
 export const PLAYERS = {
-  host: { icon: '🧑', name: 'Взрослый', color: '#3d7bff' },
+  host: { icon: '👨🏻', name: 'Взрослый', color: '#3d7bff' },
   kid: { icon: '🦸', name: 'Ребёнок', color: '#ff5a5f' },
 };
 
@@ -43,6 +43,10 @@ const store = {
 const myRooms = () => store.get('dali.rooms');
 const joinedRooms = () => store.get('dali.joined');
 const roomLink = (id) => location.origin + location.pathname + '?r=' + id;
+const AVATARS = {
+  host: ['👨🏻', '👨', '👨🏽', '🧔🏻', '🧔', '👱‍♂️', '👩🏻', '👩', '👵', '👴'],
+  kid: ['🦸', '🦸‍♂️', '👦', '👦🏻', '🧒', '👧', '🐱', '🐶', '🦁', '🐼'],
+};
 const newRoomId = () =>
   Array.from(crypto.getRandomValues(new Uint8Array(12)), (b) => 'abcdefghijkmnpqrstuvwxyz23456789'[b % 32]).join('');
 
@@ -79,10 +83,7 @@ function showHome() {
         h('span', { class: 'room-name' }, 'Комната от ' + fmt(r.at)),
         h('button', { class: 'small-btn', onclick: () => showShare(r.id) }, '🔗 Ссылка'),
         h('button', { class: 'small-btn go', onclick: () => { location.href = '?r=' + r.id; } }, '▶ Войти'),
-        h('button', {
-          class: 'small-btn ghost', title: 'Убрать из списка',
-          onclick: () => { store.put('dali.rooms', myRooms().filter((x) => x.id !== r.id)); showHome(); },
-        }, '✕'),
+        h('button', { class: 'small-btn ghost', title: 'Удалить комнату', onclick: () => confirmDelete(r.id) }, '🗑️'),
       )))
     : null;
 
@@ -103,7 +104,38 @@ function showHome() {
   );
 }
 
-function startRoom(id) {
+function confirmDelete(id) {
+  const close = () => modal.remove();
+  const modal = h('div', { class: 'modal', onclick: (e) => e.target === modal && close() },
+    h('div', { class: 'modal-box' },
+      h('h2', {}, '🗑️ Удалить комнату?'),
+      h('p', {}, 'Ссылка на неё перестанет работать, звёзды и рисунки этой комнаты удалятся.'),
+      h('div', { class: 'row' },
+        h('button', {
+          class: 'big-btn danger', onclick: async () => {
+            await db.set('rooms/' + id, { deleted: Date.now() });
+            store.put('dali.rooms', myRooms().filter((x) => x.id !== id));
+            close();
+            showHome();
+          },
+        }, 'Удалить'),
+        h('button', { class: 'big-btn ghost', onclick: close }, 'Отмена'))));
+  document.body.append(modal);
+}
+
+function showDeleted(id) {
+  store.put('dali.joined', joinedRooms().filter((j) => j.id !== id));
+  $('#bar').hidden = true;
+  $('#view').replaceChildren(
+    h('div', { class: 'welcome' },
+      h('div', { class: 'logo' }, '🚪'),
+      h('h1', {}, 'Комната закрыта'),
+      h('p', {}, 'Эту комнату удалили. Попросите новую ссылку у того, кто её создал.'),
+      h('button', { class: 'big-btn', onclick: () => { location.href = location.pathname; } }, '🏠 На главную')));
+}
+
+async function startRoom(id) {
+  if (await db.once(`rooms/${id}/deleted`)) { showDeleted(id); return; }
   const devRole = db.mode === 'local' && new URLSearchParams(location.search).get('as');
   const isHost = devRole ? devRole === 'host' : myRooms().some((r) => r.id === id);
   const me = isHost ? 'host' : 'kid';
@@ -122,9 +154,9 @@ function startRoom(id) {
     },
   };
 
-  const beat = () => db.set(`${base}/presence/${me}`, Date.now());
-  beat();
-  setInterval(beat, 5000);
+  db.presence(`${base}/presence/${me}`);
+  // Если комнату удалят, пока мы в ней, сразу показываем, что она закрыта.
+  db.onValue(`${base}/deleted`, (d) => { if (d) location.reload(); });
 
   buildBar(ctx, id);
 
@@ -160,7 +192,7 @@ function buildBar(ctx, id) {
   const bar = $('#bar');
   bar.hidden = false;
   const avatars = Object.entries(PLAYERS).map(([key, p]) =>
-    h('div', { class: 'avatar' + (key === me ? ' me' : ''), 'data-p': key, style: `--c:${p.color}`, title: p.name },
+    h('button', { class: 'avatar' + (key === me ? ' me' : ''), 'data-p': key, style: `--c:${p.color}`, title: key === me ? 'Сменить значок' : p.name, onclick: key === me ? () => pickAvatar(ctx) : null },
       h('span', { class: 'face' }, p.icon), h('span', { class: 'dot' })),
   );
   const starNum = h('span', { class: 'num' }, '0');
@@ -172,9 +204,13 @@ function buildBar(ctx, id) {
   bar.replaceChildren(homeBtn, h('div', { class: 'players' }, avatars), stars, h('div', { class: 'spacer' }), ...[shareBtn, muteBtn, exitBtn].filter(Boolean));
 
   db.onValue(base + '/presence', (p) => {
-    const now = Date.now();
-    for (const el of bar.querySelectorAll('.avatar')) {
-      el.classList.toggle('online', now - (p?.[el.dataset.p] || 0) < 20000);
+    for (const el of bar.querySelectorAll('.avatar')) el.classList.toggle('online', !!p?.[el.dataset.p]);
+  });
+  db.onValue(base + '/avatars', (a) => {
+    for (const key of Object.keys(PLAYERS)) {
+      if (a?.[key] && AVATARS[key].includes(a[key])) PLAYERS[key].icon = a[key];
+      const face = bar.querySelector(`.avatar[data-p="${key}"] .face`);
+      if (face) face.textContent = PLAYERS[key].icon;
     }
   });
   let lastStars = null;
@@ -189,6 +225,18 @@ function buildBar(ctx, id) {
     }
     lastStars = v;
   });
+}
+
+function pickAvatar(ctx) {
+  const close = () => modal.remove();
+  const modal = h('div', { class: 'modal', onclick: (e) => e.target === modal && close() },
+    h('div', { class: 'modal-box' },
+      h('h2', {}, 'Выбери значок'),
+      h('div', { class: 'emoji-pick big' }, AVATARS[ctx.me].map((a) => h('button', {
+        class: a === PLAYERS[ctx.me].icon ? 'on' : null,
+        onclick: () => { ctx.db.set(`${ctx.base}/avatars/${ctx.me}`, a); sound('pop'); close(); },
+      }, a)))));
+  document.body.append(modal);
 }
 
 function showMenu(ctx, view) {

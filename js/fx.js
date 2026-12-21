@@ -21,6 +21,36 @@ function tone(freq, start, dur, type = 'sine', vol = 0.15) {
   o.start(t);
   o.stop(t + dur);
 }
+// Взрыв: белый шум через фильтр низких частот с быстрым затуханием и «ударом» внизу.
+function explosion(start, dur, vol, cutoff) {
+  ctx ||= new (window.AudioContext || window.webkitAudioContext)();
+  const len = Math.floor(ctx.sampleRate * dur);
+  const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+  const data = buf.getChannelData(0);
+  for (let i = 0; i < len; i++) data[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 2);
+  const src = ctx.createBufferSource();
+  src.buffer = buf;
+  const f = ctx.createBiquadFilter();
+  f.type = 'lowpass';
+  const t = ctx.currentTime + start;
+  f.frequency.setValueAtTime(cutoff, t);
+  f.frequency.exponentialRampToValueAtTime(60, t + dur);
+  const g = ctx.createGain();
+  g.gain.setValueAtTime(vol, t);
+  g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+  src.connect(f).connect(g).connect(ctx.destination);
+  src.start(t);
+  const o = ctx.createOscillator(); // низкий удар
+  const og = ctx.createGain();
+  o.frequency.setValueAtTime(110, t);
+  o.frequency.exponentialRampToValueAtTime(35, t + 0.4);
+  og.gain.setValueAtTime(vol * 0.9, t);
+  og.gain.exponentialRampToValueAtTime(0.001, t + 0.5);
+  o.connect(og).connect(ctx.destination);
+  o.start(t);
+  o.stop(t + 0.5);
+}
+
 export function sound(name) {
   if (muted) return;
   try {
@@ -29,8 +59,8 @@ export function sound(name) {
     if (name === 'wrong') { tone(220, 0, 0.18, 'sawtooth', 0.08); tone(180, 0.15, 0.25, 'sawtooth', 0.08); }
     if (name === 'win') [523, 659, 784, 1047].forEach((f, i) => tone(f, i * 0.12, 0.3, 'triangle'));
     if (name === 'splash') { tone(300, 0, 0.15, 'sine', 0.1); tone(200, 0.08, 0.2, 'sine', 0.08); }
-    if (name === 'boom') { tone(120, 0, 0.35, 'sawtooth', 0.15); tone(80, 0.1, 0.4, 'square', 0.08); }
-    if (name === 'sink') [400, 300, 200, 120].forEach((f, i) => tone(f, i * 0.1, 0.2, 'sawtooth', 0.1));
+    if (name === 'boom') explosion(0, 0.9, 0.7, 2500);
+    if (name === 'sink') { explosion(0, 1.4, 0.8, 3200); explosion(0.25, 1.6, 0.6, 1500); explosion(0.55, 1.8, 0.4, 900); }
     if (name === 'gem') [1200, 1600].forEach((f, i) => tone(f, i * 0.06, 0.12, 'sine', 0.1));
     if (name === 'jump') tone(500, 0, 0.08, 'square', 0.04);
     if (name === 'die') [500, 350, 200].forEach((f, i) => tone(f, i * 0.08, 0.15, 'triangle', 0.12));

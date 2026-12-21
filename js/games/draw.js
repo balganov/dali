@@ -1,114 +1,217 @@
-// Общая доска: оба рисуют на одном листе, линии появляются у другого почти сразу.
-const COLORS = ['#222222', '#ff3b30', '#ff9500', '#ffcc00', '#34c759', '#00b7ff', '#5856d6', '#ff2d92'];
-const SIZES = [6, 14, 30];
-const W = 1600, H = 1000; // логический размер листа, одинаковый у обоих
+// Общая доска. Все действия (линии, заливки, очистки) лежат списком в базе
+// и одинаково проигрываются у обоих. Отмена убирает последнее своё действие,
+// а если последним была очистка — возвращает рисунок.
+const PALETTE = [
+  '#ffffff', '#c0c0c0', '#d9382b', '#e8772e', '#f7e04b', '#67c23a', '#86f59a', '#64aefc', '#3131d0', '#9130b3', '#cf72a8', '#f0b08e', '#91573a',
+  '#000000', '#505050', '#6a1a12', '#a8401c', '#dba33c', '#1b3f1f', '#3f7a5e', '#2e5799', '#141261', '#4a1660', '#7a3d55', '#c0805a', '#5a3316',
+];
+const SIZES = [8, 20, 48];
+const PW = 3200, PH = 2000; // лист в 4 раза больше прежнего
+const ZOOMS = [1, 1.5, 2, 3, 4];
 
 export function mount(el, ctx) {
-  const { db, base, h, sound } = ctx;
-  const path = base + '/draw';
+  const { db, base, h, sound, me } = ctx;
+  const path = base + '/draw/ops';
   const clientId = Math.random().toString(36).slice(2, 10);
-  let color = ctx.me === 'kid' ? '#ff3b30' : '#00b7ff';
+  let color = me === 'kid' ? '#d9382b' : '#3131d0';
   let size = SIZES[1];
-  let strokes = [];
-  let gen = null;
+  let tool = 'pen';
+  let zoomIdx = 0;
+  const ops = new Map(); // key -> op
+  let lastKey = '';
 
-  const canvas = h('canvas', { class: 'board' });
-  const g = canvas.getContext('2d');
-  const wrap = h('div', { class: 'board-wrap' }, canvas);
+  const canvas = h('canvas', { class: 'board', width: PW, height: PH });
+  const g = canvas.getContext('2d', { willReadFrequently: true });
+  const scroller = h('div', { class: 'board-scroll' }, canvas);
 
-  const colorBtns = COLORS.map((c) => h('button', { class: 'swatch', style: `--c:${c}`, onclick: () => { color = c; sound('tap'); sync(); } }));
-  const sizeBtns = SIZES.map((s) => h('button', { class: 'size', onclick: () => { size = s; sound('tap'); sync(); } }, h('span', { style: `width:${s * 0.9 + 4}px;height:${s * 0.9 + 4}px` })));
-  const eraser = h('button', { class: 'tool', title: 'Ластик', onclick: () => { color = '#ffffff'; sound('tap'); sync(); } }, '🧽');
+  // ---------- панель ----------
+  const toolBtn = (id, icon, title) => h('button', { class: 'tool', title, 'data-tool': id, onclick: () => { tool = id; sound('tap'); sync(); } }, icon);
+  const toolBtns = [toolBtn('pen', '✏️', 'Карандаш'), toolBtn('fill', '🪣', 'Заливка'), toolBtn('move', '✋', 'Двигать лист')];
+  const sizeBtns = SIZES.map((s) => h('button', { class: 'size', title: 'Толщина', onclick: () => { size = s; tool = 'pen'; sound('tap'); sync(); } },
+    h('span', { style: `width:${Math.round(s / 2.2) + 4}px;height:${Math.round(s / 2.2) + 4}px` })));
+  const undoBtn = h('button', { class: 'tool', title: 'Отменить', onclick: undo }, '↩️');
   let armed = null;
   const trash = h('button', {
-    class: 'tool', title: 'Очистить', onclick: () => {
+    class: 'tool', title: 'Очистить всё', onclick: () => {
       if (!armed) {
-        trash.classList.add('armed'); trash.textContent = '❓';
-        sound('wrong');
+        trash.classList.add('armed'); trash.textContent = '❓'; sound('wrong');
         armed = setTimeout(() => { armed = null; trash.classList.remove('armed'); trash.textContent = '🗑️'; }, 3000);
         return;
       }
       clearTimeout(armed); armed = null; trash.classList.remove('armed'); trash.textContent = '🗑️';
       sound('pop');
-      db.update(path, { gen: (gen || 0) + 1, strokes: null });
+      db.push(path, { t: 'c', sid: newSid(), u: me, a: clientId });
     },
   }, '🗑️');
-  const tools = h('div', { class: 'tools' }, colorBtns, h('div', { class: 'sep' }), sizeBtns, h('div', { class: 'sep' }), eraser, trash);
-  el.append(wrap, tools);
+  const zoomOut = h('button', { class: 'tool', title: 'Уменьшить', onclick: () => setZoom(zoomIdx - 1) }, '➖');
+  const zoomIn = h('button', { class: 'tool', title: 'Увеличить', onclick: () => setZoom(zoomIdx + 1) }, '➕');
+  const swatches = PALETTE.map((c) => h('button', { class: 'swatch', style: `--c:${c}`, onclick: () => { color = c; if (tool === 'move') tool = 'pen'; sound('tap'); sync(); } }));
+  const curColor = h('span', { class: 'cur-color' });
+
+  el.append(
+    h('div', { class: 'draw-top' }, toolBtns, h('div', { class: 'sep' }), sizeBtns, h('div', { class: 'sep' }), undoBtn, trash, h('div', { class: 'sep' }), zoomOut, zoomIn),
+    scroller,
+    h('div', { class: 'draw-bottom' }, curColor, h('div', { class: 'palette' }, swatches)),
+  );
 
   function sync() {
-    colorBtns.forEach((b, i) => b.classList.toggle('on', COLORS[i] === color));
-    sizeBtns.forEach((b, i) => b.classList.toggle('on', SIZES[i] === size));
-    eraser.classList.toggle('on', color === '#ffffff');
+    toolBtns.forEach((b) => b.classList.toggle('on', b.dataset.tool === tool));
+    sizeBtns.forEach((b, i) => b.classList.toggle('on', SIZES[i] === size && tool === 'pen'));
+    swatches.forEach((b, i) => b.classList.toggle('on', PALETTE[i] === color));
+    curColor.style.background = color;
+    canvas.style.cursor = tool === 'move' ? 'grab' : tool === 'fill' ? 'cell' : 'crosshair';
+    zoomOut.disabled = zoomIdx === 0;
+    zoomIn.disabled = zoomIdx === ZOOMS.length - 1;
   }
-  sync();
 
-  // Масштаб: лист вписывается в доступное место, пропорции сохраняются.
-  let scale = 1;
-  function fit() {
-    const r = wrap.getBoundingClientRect();
-    scale = Math.min(r.width / W, r.height / H);
-    const dpr = window.devicePixelRatio || 1;
-    canvas.style.width = W * scale + 'px';
-    canvas.style.height = H * scale + 'px';
-    canvas.width = Math.round(W * scale * dpr);
-    canvas.height = Math.round(H * scale * dpr);
-    g.setTransform(scale * dpr, 0, 0, scale * dpr, 0, 0);
-    redraw();
+  // ---------- масштаб ----------
+  function layout(keepCenter = true) {
+    const r = scroller.getBoundingClientRect();
+    const cx = (scroller.scrollLeft + scroller.clientWidth / 2) / (canvas.clientWidth || 1);
+    const cy = (scroller.scrollTop + scroller.clientHeight / 2) / (canvas.clientHeight || 1);
+    const fit = Math.max(0.05, Math.min((r.width - 4) / PW, (r.height - 4) / PH));
+    const s = fit * ZOOMS[zoomIdx];
+    canvas.style.width = PW * s + 'px';
+    canvas.style.height = PH * s + 'px';
+    if (keepCenter) {
+      scroller.scrollLeft = cx * PW * s - scroller.clientWidth / 2;
+      scroller.scrollTop = cy * PH * s - scroller.clientHeight / 2;
+    }
   }
-  function redraw() {
-    g.fillStyle = '#fff';
-    g.fillRect(0, 0, W, H);
-    strokes.forEach(paint);
+  function setZoom(i) {
+    i = Math.max(0, Math.min(ZOOMS.length - 1, i));
+    if (i === zoomIdx) return;
+    zoomIdx = i;
+    sound('tap');
+    layout();
+    sync();
   }
-  function paint(s) {
+  const ro = new ResizeObserver(() => layout(false));
+  ro.observe(scroller);
+  scroller.addEventListener('wheel', (e) => {
+    if (!e.ctrlKey) return; // обычная прокрутка двигает лист, с Ctrl — масштаб
+    e.preventDefault();
+    setZoom(zoomIdx + (e.deltaY < 0 ? 1 : -1));
+  }, { passive: false });
+
+  // ---------- рисование ----------
+  function wipe() { g.fillStyle = '#fff'; g.fillRect(0, 0, PW, PH); }
+  function paintStroke(s) {
     const p = s.pts;
     if (!p || p.length < 2) return;
     g.strokeStyle = g.fillStyle = s.c;
     g.lineWidth = s.w;
     g.lineCap = g.lineJoin = 'round';
-    if (p.length === 2) {
-      g.beginPath(); g.arc(p[0], p[1], s.w / 2, 0, Math.PI * 2); g.fill();
-      return;
-    }
+    if (p.length === 2) { g.beginPath(); g.arc(p[0], p[1], s.w / 2, 0, Math.PI * 2); g.fill(); return; }
     g.beginPath();
     g.moveTo(p[0], p[1]);
     for (let i = 2; i < p.length; i += 2) g.lineTo(p[i], p[i + 1]);
     g.stroke();
   }
-  const ro = new ResizeObserver(fit);
-  ro.observe(wrap);
+  function floodFill(x, y, hex) {
+    x = Math.round(x); y = Math.round(y);
+    if (x < 0 || y < 0 || x >= PW || y >= PH) return;
+    const img = g.getImageData(0, 0, PW, PH);
+    const d = img.data;
+    const n = parseInt(hex.slice(1), 16);
+    const fr = (n >> 16) & 255, fg = (n >> 8) & 255, fb = n & 255;
+    const i0 = (y * PW + x) * 4;
+    const sr = d[i0], sg = d[i0 + 1], sb = d[i0 + 2];
+    if (Math.abs(sr - fr) + Math.abs(sg - fg) + Math.abs(sb - fb) < 8) return;
+    const TOL = 90;
+    const dist = (i) => Math.abs(d[i] - sr) + Math.abs(d[i + 1] - sg) + Math.abs(d[i + 2] - sb);
+    const seen = new Uint8Array(PW * PH);
+    const stack = [y * PW + x];
+    seen[y * PW + x] = 1;
+    const edge = [];
+    while (stack.length) {
+      const p = stack.pop();
+      const i = p * 4;
+      d[i] = fr; d[i + 1] = fg; d[i + 2] = fb; d[i + 3] = 255;
+      const px = p % PW;
+      if (px > 0) visit(p - 1);
+      if (px < PW - 1) visit(p + 1);
+      if (p >= PW) visit(p - PW);
+      if (p < PW * (PH - 1)) visit(p + PW);
+    }
+    function visit(q) {
+      if (seen[q]) return;
+      seen[q] = 1;
+      if (dist(q * 4) <= TOL) stack.push(q); else edge.push(q);
+    }
+    // закрашиваем мягкую кромку линий, чтобы не оставалось светлых ореолов
+    for (const q of edge) {
+      const i = q * 4;
+      if (dist(i) <= TOL * 3) { d[i] = fr; d[i + 1] = fg; d[i + 2] = fb; }
+    }
+    g.putImageData(img, 0, 0);
+  }
+  function apply(op) {
+    if (op.t === 'c') wipe();
+    else if (op.t === 'f') floodFill(op.x, op.y, op.c);
+    else paintStroke(op);
+  }
+  let rerenderTimer = 0;
+  function rerender() {
+    clearTimeout(rerenderTimer);
+    rerenderTimer = setTimeout(() => {
+      const list = [...ops.keys()].sort().map((k) => ops.get(k));
+      let start = 0;
+      list.forEach((op, i) => { if (op.t === 'c') start = i + 1; });
+      wipe();
+      list.slice(start).forEach(apply);
+      if (cur && cur.pts.length >= 2) paintStroke({ c: cur.c, w: cur.w, pts: cur.pts });
+    }, 30);
+  }
+  wipe();
 
-  // Рисование своей рукой.
-  let cur = null;
-  let timer = null;
+  // ---------- мышь и касания ----------
+  let sid = 0;
+  const newSid = () => clientId + '-' + (++sid) + '-' + Date.now().toString(36);
+  let cur = null, timer = null, pan = null;
   const pos = (e) => {
     const r = canvas.getBoundingClientRect();
-    return [Math.round((e.clientX - r.left) / scale), Math.round((e.clientY - r.top) / scale)];
+    return [Math.round((e.clientX - r.left) * PW / r.width), Math.round((e.clientY - r.top) * PH / r.height)];
   };
   function flush() {
     if (!cur || cur.pts.length < 2) return;
-    const s = { c: cur.c, w: cur.w, a: clientId, pts: cur.pts.slice() };
-    strokes.push(s);
-    db.push(path + '/strokes', s);
-    cur.pts = cur.pts.slice(-2); // следующий кусок продолжает линию с последней точки
+    db.push(path, { t: 's', sid: cur.sid, u: me, a: clientId, c: cur.c, w: cur.w, pts: cur.pts.slice() });
+    cur.pts = cur.pts.slice(-2);
     cur.sent = true;
   }
   canvas.addEventListener('pointerdown', (e) => {
+    if (tool === 'move' || e.button === 1) {
+      pan = { x: e.clientX, y: e.clientY, l: scroller.scrollLeft, t: scroller.scrollTop };
+      canvas.setPointerCapture(e.pointerId);
+      canvas.style.cursor = 'grabbing';
+      return;
+    }
+    if (tool === 'fill') {
+      const [x, y] = pos(e);
+      sound('pop');
+      db.push(path, { t: 'f', sid: newSid(), u: me, a: clientId, c: color, x, y });
+      return;
+    }
     canvas.setPointerCapture(e.pointerId);
-    cur = { c: color, w: size, pts: pos(e), sent: false };
-    paint({ c: cur.c, w: cur.w, pts: cur.pts });
-    timer = setInterval(flush, 60);
+    cur = { c: color, w: size, pts: pos(e), sent: false, sid: newSid() };
+    paintStroke({ c: cur.c, w: cur.w, pts: cur.pts });
+    timer = setInterval(flush, 80);
   });
   canvas.addEventListener('pointermove', (e) => {
+    if (pan) {
+      scroller.scrollLeft = pan.l - (e.clientX - pan.x);
+      scroller.scrollTop = pan.t - (e.clientY - pan.y);
+      return;
+    }
     if (!cur) return;
     const [x, y] = pos(e);
     const n = cur.pts.length;
-    if (Math.abs(x - cur.pts[n - 2]) + Math.abs(y - cur.pts[n - 1]) < 2) return;
-    paint({ c: cur.c, w: cur.w, pts: [cur.pts[n - 2], cur.pts[n - 1], x, y] });
+    if (Math.abs(x - cur.pts[n - 2]) + Math.abs(y - cur.pts[n - 1]) < 3) return;
+    paintStroke({ c: cur.c, w: cur.w, pts: [cur.pts[n - 2], cur.pts[n - 1], x, y] });
     cur.pts.push(x, y);
   });
   const end = () => {
+    if (pan) { pan = null; sync(); return; }
     if (!cur) return;
     clearInterval(timer);
     if (!(cur.sent && cur.pts.length === 2)) flush();
@@ -117,19 +220,34 @@ export function mount(el, ctx) {
   canvas.addEventListener('pointerup', end);
   canvas.addEventListener('pointercancel', end);
 
-  // Чужие линии и очистка листа.
-  const unsubs = [
-    db.onValue(path + '/gen', (v) => {
-      v = v || 0;
-      if (gen !== null && v !== gen) { strokes = []; redraw(); }
-      gen = v;
-    }),
-    db.onChildAdded(path + '/strokes', (key, s) => {
-      if (!s || s.a === clientId) return;
-      strokes.push(s);
-      paint(s);
-    }),
-  ];
+  function undo() {
+    const keys = [...ops.keys()].sort();
+    if (!keys.length) { sound('wrong'); return; }
+    const lastOp = ops.get(keys[keys.length - 1]);
+    // последнюю очистку может отменить любой, иначе убираем своё последнее действие
+    let target = lastOp.t === 'c' ? lastOp.sid : null;
+    if (!target) for (let i = keys.length - 1; i >= 0; i--) { const op = ops.get(keys[i]); if (op.u === me) { target = op.sid; break; } }
+    if (!target) { sound('wrong'); return; }
+    sound('tap');
+    const del = {};
+    for (const k of keys) if (ops.get(k).sid === target) del[k] = null;
+    db.update(path, del);
+  }
 
-  return () => { unsubs.forEach((u) => u()); ro.disconnect(); clearInterval(timer); };
+  // ---------- синхронизация ----------
+  const unsubs = [
+    db.onChildAdded(path, (key, op) => {
+      if (!op) return;
+      ops.set(key, op);
+      if (key < lastKey) { rerender(); return; }
+      lastKey = key;
+      if (op.a === clientId && op.t === 's') return; // свою линию уже нарисовали
+      apply(op);
+    }),
+    db.onChildRemoved(path, (key) => { ops.delete(key); lastKey = [...ops.keys()].sort().pop() || ''; rerender(); }),
+  ];
+  sync();
+  requestAnimationFrame(() => layout(false));
+
+  return () => { unsubs.forEach((u) => u()); ro.disconnect(); clearInterval(timer); clearTimeout(rerenderTimer); };
 }
