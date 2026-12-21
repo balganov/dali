@@ -1,0 +1,104 @@
+// Слой синхронизации. Если в firebase-config.js есть настройки, используем
+// Firebase Realtime Database. Иначе работаем локально (вкладки одного браузера
+// через BroadcastChannel) — удобно для проверки без интернета.
+import { firebaseConfig } from '../firebase-config.js';
+
+const split = (path) => path.split('/').filter(Boolean);
+export const newKey = () =>
+  Date.now().toString(36).padStart(9, '0') + Math.random().toString(36).slice(2, 7);
+
+function getAt(tree, path) {
+  let node = tree;
+  for (const k of split(path)) {
+    if (node == null || typeof node !== 'object') return null;
+    node = node[k];
+  }
+  return node === undefined ? null : node;
+}
+
+function setAt(tree, path, value) {
+  const keys = split(path);
+  let node = tree;
+  for (let i = 0; i < keys.length - 1; i++) {
+    if (node[keys[i]] == null || typeof node[keys[i]] !== 'object') node[keys[i]] = {};
+    node = node[keys[i]];
+  }
+  const last = keys[keys.length - 1];
+  if (value === null || value === undefined) delete node[last];
+  else node[last] = JSON.parse(JSON.stringify(value));
+}
+
+function makeLocal() {
+  const KEY = 'dali.localdb';
+  const chan = 'BroadcastChannel' in window ? new BroadcastChannel('dali-db') : null;
+  const load = () => JSON.parse(localStorage.getItem(KEY) || '{}');
+  let tree = load();
+  const valueSubs = new Set();
+  const childSubs = new Set();
+
+  const notify = () => {
+    for (const s of valueSubs) {
+      const v = JSON.stringify(getAt(tree, s.path));
+      if (v !== s.last) { s.last = v; s.cb(JSON.parse(v)); }
+    }
+    for (const s of childSubs) {
+      const obj = getAt(tree, s.path) || {};
+      for (const k of Object.keys(obj).sort()) {
+        if (!s.seen.has(k)) { s.seen.add(k); s.cb(k, obj[k]); }
+      }
+      for (const k of [...s.seen]) if (!(k in obj)) s.seen.delete(k);
+    }
+  };
+  const commit = () => {
+    localStorage.setItem(KEY, JSON.stringify(tree));
+    chan?.postMessage('changed');
+    notify();
+  };
+  chan && (chan.onmessage = () => { tree = load(); notify(); });
+  // Перед каждой записью перечитываем общее хранилище, чтобы не затереть изменения другой вкладки.
+  const fresh = () => { tree = load(); };
+
+  return {
+    mode: 'local',
+    onValue(path, cb) {
+      const s = { path, cb, last: undefined };
+      valueSubs.add(s);
+      queueMicrotask(notify);
+      return () => valueSubs.delete(s);
+    },
+    onChildAdded(path, cb) {
+      const s = { path, cb, seen: new Set() };
+      childSubs.add(s);
+      queueMicrotask(notify);
+      return () => childSubs.delete(s);
+    },
+    async set(path, value) { fresh(); setAt(tree, path, value); commit(); },
+    async update(path, obj) {
+      fresh();
+      for (const [k, v] of Object.entries(obj)) setAt(tree, path + '/' + k, v);
+      commit();
+    },
+    async push(path, value) { fresh(); const k = newKey(); setAt(tree, path + '/' + k, value); commit(); return k; },
+    async remove(path) { fresh(); setAt(tree, path, null); commit(); },
+    async transaction(path, fn) { fresh(); setAt(tree, path, fn(getAt(tree, path))); commit(); },
+  };
+}
+
+async function makeFirebase(config) {
+  const fb = await import('../vendor/firebase.js');
+  const db = fb.getDatabase(fb.initializeApp(config));
+  const r = (p) => fb.ref(db, p);
+  return {
+    mode: 'firebase',
+    onValue: (path, cb) => fb.onValue(r(path), (snap) => cb(snap.val())),
+    onChildAdded: (path, cb) => fb.onChildAdded(r(path), (snap) => cb(snap.key, snap.val())),
+    set: (path, value) => fb.set(r(path), value),
+    update: (path, obj) => fb.update(r(path), obj),
+    push: async (path, value) => (await fb.push(r(path), value)).key,
+    remove: (path) => fb.remove(r(path)),
+    transaction: (path, fn) => fb.runTransaction(r(path), fn),
+  };
+}
+
+const hasConfig = firebaseConfig && firebaseConfig.databaseURL;
+export const db = hasConfig ? await makeFirebase(firebaseConfig) : makeLocal();

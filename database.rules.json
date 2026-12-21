@@ -1,0 +1,14 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+    "rooms": {
+      "$room": {
+        ".read": "$room.length >= 8",
+        ".write": "$room.length >= 8",
+        "stars": { ".validate": "newData.isNumber()" },
+        "draw": { "strokes": { "$s": { ".validate": "newData.child('pts').exists()" } } }
+      }
+    }
+  }
+}

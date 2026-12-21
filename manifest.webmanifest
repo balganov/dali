@@ -1,0 +1,9 @@
+{
+  "name": "Дали — игры для двоих",
+  "short_name": "Дали",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#fff8e1",
+  "theme_color": "#ffd54f",
+  "icons": [{ "src": "icon.svg", "sizes": "any", "type": "image/svg+xml" }]
+}

@@ -1,0 +1,81 @@
+// Звук, голос и конфетти.
+let muted = localStorage.getItem('dali.muted') === '1';
+export const isMuted = () => muted;
+export function toggleMute() {
+  muted = !muted;
+  localStorage.setItem('dali.muted', muted ? '1' : '0');
+  if (muted) speechSynthesis?.cancel();
+  return muted;
+}
+
+let voice = null;
+function pickVoice() {
+  const vs = speechSynthesis?.getVoices() || [];
+  voice = vs.find((v) => v.lang?.toLowerCase().startsWith('ru')) || null;
+}
+if ('speechSynthesis' in window) {
+  pickVoice();
+  speechSynthesis.onvoiceschanged = pickVoice;
+}
+
+export function say(text) {
+  if (muted || !('speechSynthesis' in window)) return;
+  speechSynthesis.cancel();
+  const u = new SpeechSynthesisUtterance(text);
+  u.lang = 'ru-RU';
+  if (voice) u.voice = voice;
+  u.rate = 0.95;
+  u.pitch = 1.1;
+  speechSynthesis.speak(u);
+}
+
+let ctx = null;
+function tone(freq, start, dur, type = 'sine', vol = 0.15) {
+  ctx ||= new (window.AudioContext || window.webkitAudioContext)();
+  const o = ctx.createOscillator();
+  const g = ctx.createGain();
+  o.type = type;
+  o.frequency.value = freq;
+  const t = ctx.currentTime + start;
+  g.gain.setValueAtTime(vol, t);
+  g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+  o.connect(g).connect(ctx.destination);
+  o.start(t);
+  o.stop(t + dur);
+}
+export function sound(name) {
+  if (muted) return;
+  try {
+    if (name === 'pop') tone(660, 0, 0.12, 'triangle');
+    if (name === 'tap') tone(880, 0, 0.06, 'sine', 0.08);
+    if (name === 'wrong') { tone(220, 0, 0.18, 'sawtooth', 0.08); tone(180, 0.15, 0.25, 'sawtooth', 0.08); }
+    if (name === 'win') [523, 659, 784, 1047].forEach((f, i) => tone(f, i * 0.12, 0.3, 'triangle'));
+    if (name === 'star') [988, 1319].forEach((f, i) => tone(f, i * 0.09, 0.25, 'sine', 0.12));
+  } catch { /* звук не обязателен */ }
+}
+
+export function confetti(ms = 2500) {
+  const c = document.createElement('canvas');
+  c.className = 'confetti';
+  document.body.appendChild(c);
+  const w = (c.width = innerWidth), h = (c.height = innerHeight);
+  const g = c.getContext('2d');
+  const colors = ['#ff5a5f', '#ffb400', '#00c2a8', '#5b8cff', '#b45bff', '#ff7ac6'];
+  const parts = Array.from({ length: 160 }, () => ({
+    x: Math.random() * w, y: -20 - Math.random() * h * 0.5,
+    vx: (Math.random() - 0.5) * 4, vy: 2 + Math.random() * 4,
+    r: 6 + Math.random() * 8, a: Math.random() * 6, va: (Math.random() - 0.5) * 0.3,
+    c: colors[(Math.random() * colors.length) | 0],
+  }));
+  const t0 = performance.now();
+  (function frame(t) {
+    g.clearRect(0, 0, w, h);
+    for (const p of parts) {
+      p.x += p.vx; p.y += p.vy; p.a += p.va; p.vy += 0.05;
+      g.save(); g.translate(p.x, p.y); g.rotate(p.a);
+      g.fillStyle = p.c; g.fillRect(-p.r / 2, -p.r / 4, p.r, p.r / 2);
+      g.restore();
+    }
+    if (t - t0 < ms) requestAnimationFrame(frame); else c.remove();
+  })(t0);
+}
