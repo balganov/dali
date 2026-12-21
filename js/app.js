@@ -115,7 +115,15 @@ function signInGoogle() {
   document.body.append(modal);
   const fail = (e) => {
     if (!modal.isConnected) return;
-    if (e.code === 'auth/popup-blocked' || e.code === 'auth/operation-not-supported-in-this-environment') { redirect(); return; }
+    if (e.code === 'auth/popup-blocked') {
+      // повторный клик — это действие пользователя, и браузер обычно разрешает окно
+      modal.querySelector('p').textContent = 'Браузер не дал открыть окно Google. Нажмите «Открыть окно ещё раз» или разрешите всплывающие окна для этого сайта.';
+      if (!modal.querySelector('.retry')) {
+        modal.querySelector('.row').prepend(h('button', { class: 'big-btn retry', onclick: () => { modal.remove(); signInGoogle(); } }, 'Открыть окно ещё раз'));
+      }
+      return;
+    }
+    if (e.code === 'auth/operation-not-supported-in-this-environment') { redirect(); return; }
     const msg = e.code in AUTH_ERRORS ? AUTH_ERRORS[e.code] : 'Не получилось войти: ' + (e.code || e.message);
     close();
     if (msg) alertBox('Вход через Google', msg);
