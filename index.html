@@ -8,10 +8,40 @@
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎲</text></svg>">
   <link rel="stylesheet" href="style.css">
+  <!-- соединения с Firebase открываем сразу, пока грузится страница -->
+  <link rel="preconnect" href="https://dali-1d603-default-rtdb.europe-west1.firebasedatabase.app">
+  <link rel="preconnect" href="https://identitytoolkit.googleapis.com">
+  <link rel="preconnect" href="https://securetoken.googleapis.com">
+  <!-- все модули грузятся параллельно, а не по цепочке импортов (список: node tools/preload.mjs) -->
+  <link rel="modulepreload" href="js/app.js">
+  <link rel="modulepreload" href="js/sync.js">
+  <link rel="modulepreload" href="js/fx.js">
+  <link rel="modulepreload" href="firebase-config.js">
+  <link rel="modulepreload" href="vendor/firebase.js">
+  <link rel="modulepreload" href="js/games/animal.js">
+  <link rel="modulepreload" href="js/games/board.js">
+  <link rel="modulepreload" href="js/games/cipher.js">
+  <link rel="modulepreload" href="js/games/draw.js">
+  <link rel="modulepreload" href="js/games/english.js">
+  <link rel="modulepreload" href="js/games/hero.js">
+  <link rel="modulepreload" href="js/games/maze.js">
+  <link rel="modulepreload" href="js/games/pair.js">
+  <link rel="modulepreload" href="js/games/puzzle.js">
+  <link rel="modulepreload" href="js/games/quest.js">
+  <link rel="modulepreload" href="js/games/riddle.js">
+  <link rel="modulepreload" href="js/games/sea.js">
+  <link rel="modulepreload" href="js/games/show.js">
+  <link rel="modulepreload" href="js/games/ttt.js">
+  <link rel="modulepreload" href="js/animals.js">
+  <link rel="modulepreload" href="js/english.js">
+  <link rel="modulepreload" href="js/heroes.js">
+  <link rel="modulepreload" href="js/levels.js">
+  <link rel="modulepreload" href="js/quest-engine.js">
+  <link rel="modulepreload" href="js/riddles.js">
 </head>
 <body>
   <header id="bar" hidden></header>
-  <main id="view"></main>
+  <main id="view"><div class="loading"><div class="loading-dice">🎲</div><div>Загружаем игры…</div></div></main>
   <script type="module" src="js/app.js"></script>
 </body>
 </html>

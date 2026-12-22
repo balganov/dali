@@ -355,3 +355,9 @@ button.avatar.me { cursor: pointer; }
 .pz-piece.sel { outline: 5px solid #ffb400; transform: scale(1.05); }
 .pz-ghost { position: fixed; z-index: 50; pointer-events: none; border-radius: 10px; box-shadow: 0 10px 20px rgba(0,0,0,.3); opacity: .9; background-color: #fff; }
 .pz-done-img { width: min(30vw, 300px); aspect-ratio: 1; background-size: 100% 100%; border-radius: 20px; animation: popin .4s; }
+
+/* экран загрузки (виден, пока не подключилась база) */
+#bar[hidden] { display: none; }
+.loading { height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; font-size: 30px; font-weight: 800; color: #8a7a3d; }
+.loading-dice { font-size: 90px; animation: spin 1.2s ease-in-out infinite; }
+@keyframes spin { 50% { transform: rotate(180deg) scale(1.15); } 100% { transform: rotate(360deg); } }

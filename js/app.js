@@ -80,6 +80,8 @@ const room = new URLSearchParams(location.search).get('r');
 let onHome = false;
 boot();
 async function boot() {
+  // если связь медленная, экран загрузки подсказывает, что происходит
+  const slow = setTimeout(() => { const l = $('.loading div:last-child'); if (l) l.textContent = 'Подключаемся к игре… Ещё чуть-чуть'; }, 4000);
   user = await auth.ready();
   const err = auth.redirectError;
   if (err) alertBox('Вход через Google', 'Не получилось войти: ' + (err.code || err.message));
