@@ -2,7 +2,8 @@
 // справились оба. Ребёнку почти не нужно читать: картинки и озвучка, слова читает взрослый.
 // Ошибка ничего не отнимает: задание просто ещё раз встретится в конце уровня.
 import { TOPICS } from '../english.js';
-import { isMuted, playUrl } from '../fx.js';
+import { isMuted, playUrl, stopVoice } from '../fx.js';
+import { celebrate, warmPhotos } from '../photos.js';
 
 const shuffle = (a) => { for (let i = a.length - 1; i > 0; i--) { const j = (Math.random() * (i + 1)) | 0; [a[i], a[j]] = [a[j], a[i]]; } return a; };
 const LEVELS = TOPICS.flatMap((t) => [
@@ -73,6 +74,20 @@ export function mount(el, ctx) {
   const other = me === 'kid' ? 'host' : 'kid';
   let state = null;
   let first = true;
+  // Озвучка привязана к текущему заданию: при смене задания, уровня или выходе из игры
+  // все отложенные слова отменяются и текущий звук обрывается, чтобы не звучали старые карточки.
+  let curKey = null;
+  const timers = new Set();
+  function speakLater(text, ms) {
+    const k = curKey;
+    const id = setTimeout(() => { timers.delete(id); if (curKey === k) say(text); }, ms);
+    timers.add(id);
+  }
+  function hush() {
+    timers.forEach(clearTimeout); timers.clear();
+    stopVoice();
+    try { speechSynthesis.cancel(); } catch { /* нет озвучки */ }
+  }
 
   // переход к следующему заданию: делает тот, кто завершил задание; транзакция не даст сделать это дважды
   function advance(fromI) {
@@ -96,7 +111,7 @@ export function mount(el, ctx) {
     const s = state; const t = s.tasks[s.i];
     if (s.picks?.[me] === t.word) return;
     if (en !== t.word) { markWrong(s, me, en); return; }
-    sound('yay'); setTimeout(() => say(en), 1300);
+    sound('yay'); if (!s.picks?.[other]) speakLater(en, 1300); // если второй уже нашёл, сразу будет следующее слово
     db.transaction(path, (cur) => {
       if (!cur || cur.i !== s.i || cur.phase !== 'play') return cur;
       return { ...cur, picks: { ...(cur.picks || {}), [me]: en } };
@@ -139,7 +154,7 @@ export function mount(el, ctx) {
     if (k !== step) { sound('fail'); db.update(path, { miss: true }); return; }
     sound('pop'); say(pieces[k][0]);
     db.update(path, { step: step + 1 });
-    if (step + 1 >= pieces.length) { setTimeout(() => sound('yay', 'eng-p' + s.round + s.i), 500); setTimeout(() => advance(s.i), 3500); }
+    if (step + 1 >= pieces.length) { setTimeout(() => sound('yay', 'eng-p' + s.round + s.i), 500); setTimeout(() => advance(s.i), 4500); }
   }
 
   // ---------- картинки ----------
@@ -243,7 +258,8 @@ export function mount(el, ctx) {
         h('button', { class: 'big-btn ghost', onclick: () => { sound('tap'); db.set(path, mapState(s)); } }, '🗺️ Карта')));
   }
 
-  let last = { key: null, matched: null, phase: null, flop: 0 };
+  let last = { key: null, matched: null, phase: null, flop: 0, all: false };
+  warmPhotos(ctx);
   let preloaded = null;
   const unsub = db.onValue(path, (s) => {
     if (!valid(s)) { initLater(path, valid, (v) => mapState(v)); return; }
@@ -252,35 +268,40 @@ export function mount(el, ctx) {
       const t = levelById(s.level).topic;
       preload(t.words.flatMap((w) => { const ps = t.phrase(w); return [w.en, ps.map((p) => p[0]).join(' '), ...ps.map((p) => p[0])]; }));
     }
-    const key = `${s.round}:${s.i}`;
+    const key = `${s.round}:${s.i}:${s.phase}`;
+    if (key !== curKey) { hush(); curKey = key; }
     if (!first) {
       if (s.phase === 'done' && last.phase === 'play') {
-        sound('yay', JSON.stringify(s.tasks)); confetti();
+        // все уровни пройдены впервые — большой праздник с нашей фотографией
+        const allNow = LEVELS.every((l) => s.done?.[l.id.replace('-', '_')]);
+        if (allNow && !last.all) celebrate(ctx, 'eng-all-' + s.round);
+        else { sound('yay', JSON.stringify(s.tasks)); confetti(); }
         if (me === 'host') addStar(2);
       }
       if (s.phase === 'play' && key !== last.key) {
         const t = s.tasks[s.i];
         const lvl = levelById(s.level);
-        if (t.type === 'listen') setTimeout(() => say(t.word), 400);
-        if (t.type === 'phrase') setTimeout(() => say(lvl.topic.phrase(wordOf(lvl, t.word)).map((p) => p[0]).join(' ')), 400);
+        // небольшая пауза: если состояние сразу поменяется (переход ещё не подтверждён), слово не прозвучит
+        if (t.type === 'listen') speakLater(t.word, 500);
+        if (t.type === 'phrase') speakLater(lvl.topic.phrase(wordOf(lvl, t.word)).map((p) => p[0]).join(' '), 500);
       }
-      if (s.phase === 'play' && key === last.key && s.matched !== last.matched && s.last) { sound('yay', 'eng-' + s.round + s.matched); if (me === 'kid') setTimeout(() => say(s.last), 1300); }
+      if (s.phase === 'play' && key === last.key && s.matched !== last.matched && s.last) { sound('yay', 'eng-' + s.round + s.matched); if (me === 'kid') speakLater(s.last, 1300); }
       if (s.phase === 'play' && key === last.key && (s.flop || 0) > last.flop) sound('fail', 'eng-f' + s.round + s.flop);
       const t = s.tasks?.[s.i];
-      if (t?.type === 'phrase' && key === last.key && s.step >= 0 && s.step !== last.step && s.step === t.order.length) setTimeout(() => say(levelById(s.level).topic.phrase(wordOf(levelById(s.level), t.word)).map((p) => p[0]).join(' ')), 2000);
+      if (t?.type === 'phrase' && key === last.key && s.step >= 0 && s.step !== last.step && s.step === t.order.length) speakLater(levelById(s.level).topic.phrase(wordOf(levelById(s.level), t.word)).map((p) => p[0]).join(' '), 1800);
     }
     // задание выполнено обоими: переходим дальше (переход защищён от двойного срабатывания)
     if (s.phase === 'play') {
       const t = s.tasks[s.i];
       if (t.type === 'listen' && s.picks?.host === t.word && s.picks?.kid === t.word) setTimeout(() => advance(s.i), 1000);
-      if (t.type === 'halves' && s.matched && !s.matched.includes('0')) setTimeout(() => advance(s.i), 1300);
+      if (t.type === 'halves' && s.matched && !s.matched.includes('0')) setTimeout(() => advance(s.i), 2600); // успеть услышать последнее слово
     }
-    last = { key, matched: s.matched, phase: s.phase, flop: s.flop || 0, step: s.step };
+    last = { key, matched: s.matched, phase: s.phase, flop: s.flop || 0, step: s.step, all: LEVELS.every((l) => s.done?.[l.id.replace('-', '_')]) };
     state = s;
     first = false;
     if (s.phase === 'map') renderMap(s);
     else if (s.phase === 'done') renderDone(s);
     else renderTask(s);
   });
-  return () => { unsub(); try { speechSynthesis.cancel(); } catch { /* нет озвучки */ } };
+  return () => { unsub(); curKey = 'gone'; hush(); };
 }

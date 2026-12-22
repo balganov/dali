@@ -13,6 +13,7 @@ import * as board from './games/board.js';
 import * as english from './games/english.js';
 import * as maze from './games/maze.js';
 import * as puzzle from './games/puzzle.js';
+import { photoDialog } from './photos.js';
 
 const GAMES = [
   { id: 'ttt', icon: '✖️⭕', title: 'Крестики', color: '#ff8a65', mod: ttt },
@@ -407,9 +408,10 @@ function buildBar(ctx, id) {
   const stars = h('div', { class: 'stars', title: 'Наши звёзды' }, '⭐', starNum);
   const muteBtn = h('button', { class: 'icon-btn', title: 'Звук', onclick: () => { muteBtn.textContent = toggleMute() ? '🔇' : '🔊'; } }, isMuted() ? '🔇' : '🔊');
   const homeBtn = h('button', { class: 'icon-btn', title: 'Все игры', onclick: () => { sound('tap'); db.set(base + '/game', null); } }, '🏠');
+  const photoBtn = isHost ? h('button', { class: 'icon-btn', title: 'Наши фото', onclick: () => photoDialog(ctx) }, '📷') : null;
   const shareBtn = isHost ? h('button', { class: 'icon-btn', title: 'Ссылка для ребёнка', onclick: () => showShare(id) }, '🔗') : null;
   const exitBtn = isHost ? h('button', { class: 'icon-btn', title: 'Мои комнаты', onclick: () => { location.href = location.pathname; } }, '🚪') : null;
-  bar.replaceChildren(homeBtn, h('div', { class: 'players' }, avatars), stars, ctx.barSlot, ...[shareBtn, muteBtn, exitBtn].filter(Boolean));
+  bar.replaceChildren(homeBtn, h('div', { class: 'players' }, avatars), stars, ctx.barSlot, ...[photoBtn, shareBtn, muteBtn, exitBtn].filter(Boolean));
 
   db.onValue(base + '/presence', (p) => {
     for (const el of bar.querySelectorAll('.avatar')) el.classList.toggle('online', !!p?.[el.dataset.p]);

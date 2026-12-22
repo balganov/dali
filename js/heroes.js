@@ -4,6 +4,7 @@
 const P = (id) => `img/heroes/${id}.webp`;
 export const HEROES = [
   // Бен 10
+  { id: 'ben', name: 'Бен 10', img: P('ben') },
   { id: 'fire', name: 'Огненный человек', img: P('fire') },
   { id: 'diamond', name: 'Алмазный человек', img: P('diamond') },
   { id: 'strong', name: 'Силач', img: P('strong') },
@@ -20,7 +21,10 @@ export const HEROES = [
   { id: 'thor', name: 'Тор', img: P('thor') },
   { id: 'wonder', name: 'Чудо-женщина', img: P('wonder') },
   { id: 'venom', name: 'Веном', img: P('venom') },
-  { id: 'aqua', name: 'Аквамен', img: P('aqua') },
   { id: 'cap', name: 'Капитан Америка', img: P('cap') },
   { id: 'superman', name: 'Супермен', img: P('superman') },
+  { id: 'batman', name: 'Бэтмен', img: P('batman') },
+  { id: 'flash', name: 'Флэш', img: P('flash') },
+  { id: 'panther', name: 'Чёрная пантера', img: P('panther') },
+  { id: 'antman', name: 'Человек-муравей', img: P('antman') },
 ];

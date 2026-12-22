@@ -374,3 +374,22 @@ button.avatar.me { cursor: pointer; }
 .bd-hero.mine { outline: 6px solid #43a047; transform: scale(1.05); }
 .bd-hero.taken { opacity: .5; }
 .bd-hero-by { position: absolute; top: 10px; right: 10px; display: flex; gap: 4px; }
+
+/* ---------- Наши фото после длинной игры ---------- */
+.photo-show { position: fixed; inset: 0; z-index: 15; display: grid; place-items: center; background: radial-gradient(circle, rgba(255,236,150,.55), rgba(0,0,0,.55)); animation: ph-fade .4s ease-out; cursor: pointer; }
+.photo-show.bye { animation: ph-out .4s ease-in forwards; }
+.photo-card { position: relative; background: #fff; padding: 14px 14px 10px; border-radius: 26px; box-shadow: 0 18px 50px rgba(0,0,0,.35);
+  animation: ph-in .9s cubic-bezier(.2,1.6,.4,1) both, ph-float 3.2s ease-in-out .9s infinite; }
+.photo-card img { display: block; max-width: min(78vw, 720px); max-height: 72vh; border-radius: 18px; }
+.photo-stars { text-align: center; font-size: 34px; margin-top: 4px; animation: ph-twinkle 1s ease-in-out infinite alternate; }
+.photo-close { position: absolute; top: 18px; right: 18px; width: 56px; height: 56px; border-radius: 50%; border: 0; background: #fff; font-size: 26px; box-shadow: 0 4px 12px rgba(0,0,0,.25); cursor: pointer; }
+@keyframes ph-fade { from { opacity: 0; } }
+@keyframes ph-out { to { opacity: 0; transform: scale(.9); } }
+@keyframes ph-in { 0% { transform: scale(.1) rotate(-30deg); opacity: 0; } 100% { transform: scale(1) rotate(-3deg); opacity: 1; } }
+@keyframes ph-float { 0%, 100% { transform: rotate(-3deg) translateY(0); } 50% { transform: rotate(3deg) translateY(-14px) scale(1.03); } }
+@keyframes ph-twinkle { to { transform: scale(1.15); } }
+.photo-box { width: min(820px, 94vw); max-height: 92vh; overflow: auto; }
+.photo-grid { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; margin: 12px 0; }
+.photo-item { position: relative; }
+.photo-item img { height: 110px; border-radius: 12px; display: block; }
+.photo-item button { position: absolute; top: 4px; right: 4px; background: #fff; }

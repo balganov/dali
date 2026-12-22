@@ -3,6 +3,7 @@
 // Плиты открывают решётки, пока на них кто-то стоит. Цветные стенки пропускают только своего героя.
 // Уровень пройден, когда оба стоят у своих дверей.
 import { LEVELS } from '../levels.js';
+import { celebrate, warmPhotos } from '../photos.js';
 import { T, COLS, ROWS, W, H, PW, PH, HERO, makeWorld, step } from '../quest-engine.js';
 
 const GATE_COLOR = { I: '#ffca28', J: '#ab47bc', K: '#26c6da' };
@@ -241,6 +242,7 @@ export function mount(el, ctx) {
 
   // ---------- синхронизация ----------
   let wasWon = false, firstSnap = true;
+  warmPhotos(ctx);
   const valid = (v) => v && v.level != null && LEVELS[v.level];
   const unsubs = [
     db.onValue(path, (s) => {
@@ -252,7 +254,8 @@ export function mount(el, ctx) {
       renderHeader();
       showOverlay(qs.won);
       if (qs.won && !wasWon && !firstSnap) {
-        sound('yay', JSON.stringify(s)); confetti();
+        if (s.level === LEVELS.length - 1) celebrate(ctx, 'quest-' + JSON.stringify(s)); // последний уровень — праздник с фото
+        else { sound('yay', JSON.stringify(s)); confetti(); }
         if (isHost) addStar(3);
       }
       wasWon = qs.won;

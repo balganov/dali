@@ -2,6 +2,7 @@
 // открывают по две. Ходят строго по очереди. Проиграть нельзя:
 // вы одна команда, и в конце видно, за сколько ходов справились вместе.
 import { HEROES } from '../heroes.js';
+import { celebrate, warmPhotos } from '../photos.js';
 import { ANIMALS } from '../animals.js';
 
 const shuffle = (a) => { for (let i = a.length - 1; i > 0; i--) { const j = (Math.random() * (i + 1)) | 0; [a[i], a[j]] = [a[j], a[i]]; } return a; };
@@ -87,6 +88,7 @@ export function mount(el, ctx) {
   }
 
   let wasWon = false;
+  warmPhotos(ctx);
   let lastFlip = '';
   let lastPairs = 0;
   const unsub = db.onValue(path, (s) => {
@@ -94,7 +96,7 @@ export function mount(el, ctx) {
     if (!first) {
       const f = flips(s);
       const pairsNow = s.done.split('').filter((x) => x === '1').length;
-      if (s.won && !wasWon) { sound('yay', 'pair-won-' + s.round); confetti(); }
+      if (s.won && !wasWon) { if (s.pairs >= 18) celebrate(ctx, 'pair-won-' + s.round); else { sound('yay', 'pair-won-' + s.round); confetti(); } }
       else if (pairsNow > lastPairs) sound('yay', `pair-${s.round}-${pairsNow}`); // нашли пару: один и тот же звук у обоих
       else if (f.length === 2 && s.flip !== lastFlip && s.turn !== me) sound('pop');
       else if (f.length === 1 && s.flip !== lastFlip && s.turn !== me) sound('pop');
