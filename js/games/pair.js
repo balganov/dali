@@ -61,8 +61,12 @@ export function mount(el, ctx) {
     }
   }
 
+  // какие карточки уже показаны открытыми: переворот проигрываем только у только что открытых,
+  // иначе при каждом ходе «прыгает» всё поле
+  let shownOpen = new Set(), shownRound = null;
   function render(s) {
     const f = flips(s);
+    if (shownRound !== s.round) { shownOpen = new Set(); shownRound = s.round; }
     const mine = s.turn === me;
     const found = s.done.split('').filter((x) => x === '1').length / 2;
     const header = s.won
@@ -74,7 +78,8 @@ export function mount(el, ctx) {
       s.cards.map((id, i) => {
         const open = s.done[i] === '1' || f.includes(i);
         const card = byId(id);
-        const cls = 'pair-card' + (open ? ' open' : '') + (s.done[i] === '1' ? ' done' : '') + (f.length === 2 && f.includes(i) && s.done[i] !== '1' ? ' miss' : '');
+        const justOpened = open && !shownOpen.has(i);
+        const cls = 'pair-card' + (open ? ' open' : '') + (justOpened ? ' flip' : '') + (s.done[i] === '1' ? ' done' : '') + (f.length === 2 && f.includes(i) && s.done[i] !== '1' ? ' miss' : '');
         return h('button', { class: cls, onclick: () => play(i), title: open ? card.name : '' },
           open ? h('img', { src: card.img, alt: '', draggable: 'false' }) : h('span', { class: 'pair-back' }, '❓'));
       }));
@@ -84,6 +89,7 @@ export function mount(el, ctx) {
       Object.entries(DECKS).map(([k, d]) => h('button', { class: 'small-btn' + (k === s.deck ? ' go' : ''), title: k === 'hero' ? 'Герои' : 'Животные', onclick: () => { sound('tap'); db.set(path, fresh(k, s.pairs, s)); } }, d.icon)),
       SIZES.map((n) => h('button', { class: 'small-btn' + (n === s.pairs ? ' go' : ''), onclick: () => { sound('tap'); db.set(path, fresh(s.deck, n, s)); } }, `${n * 2} 🃏`)),
       h('button', { class: 'small-btn', onclick: () => { sound('tap'); db.set(path, fresh(s.deck, s.pairs, s)); } }, '🔄 Заново'));
+    shownOpen = new Set(s.cards.map((_, i) => i).filter((i) => s.done[i] === '1' || f.includes(i)));
     el.replaceChildren(header, grid, h('div', { class: 'pair-foot' }, info, opts));
   }
 

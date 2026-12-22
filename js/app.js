@@ -319,7 +319,8 @@ function showDeleted(id) {
       h('div', { class: 'logo' }, '🚪'),
       h('h1', {}, 'Комната закрыта'),
       h('p', {}, 'Эту комнату удалили. Попросите новую ссылку у того, кто её создал.'),
-      h('button', { class: 'big-btn', onclick: () => { location.href = location.pathname; } }, '🏠 На главную')));
+      // ребёнку кнопку на главную не показываем: ему там делать нечего
+      isAdult() ? h('button', { class: 'big-btn', onclick: () => { location.href = location.pathname; } }, '🏠 На главную') : null));
 }
 
 async function startRoom(id) {

@@ -55,26 +55,43 @@ export function mount(el, ctx) {
     });
   }
 
+  // Кусочек можно перетащить пальцем или мышкой на клетку, а можно нажать на кусочек, потом на клетку.
   function onPieceDown(e, idx) {
     e.preventDefault();
+    if (ghost) return;
     selected = idx;
     sound('tap');
-    render();
-    const src = e.currentTarget;
-    const rect = src.getBoundingClientRect();
-    ghost = h('div', { class: 'pz-ghost', style: pieceStyle(state, idx) + `;width:${rect.width}px;height:${rect.height}px` });
-    document.body.append(ghost);
-    const moveG = (ev) => { ghost.style.left = ev.clientX - rect.width / 2 + 'px'; ghost.style.top = ev.clientY - rect.height / 2 + 'px'; };
-    moveG(e);
-    const up = (ev) => {
+    // не перерисовываем всё поле: иначе палец «теряет» кусочек на телефоне
+    el.querySelectorAll('.pz-piece.sel').forEach((p) => p.classList.remove('sel'));
+    e.currentTarget.classList.add('sel');
+    const rect = e.currentTarget.getBoundingClientRect();
+    const x0 = e.clientX, y0 = e.clientY, id = e.pointerId;
+    let dragging = false;
+    const place = (ev) => { ghost.style.left = ev.clientX - rect.width / 2 + 'px'; ghost.style.top = ev.clientY - rect.height / 2 + 'px'; };
+    const moveG = (ev) => {
+      if (ev.pointerId !== id) return;
+      if (!dragging && Math.hypot(ev.clientX - x0, ev.clientY - y0) > 6) {
+        dragging = true;
+        ghost = h('div', { class: 'pz-ghost', style: pieceStyle(state, idx) + `;width:${rect.width}px;height:${rect.height}px` });
+        document.body.append(ghost);
+      }
+      if (dragging) { ev.preventDefault(); place(ev); }
+    };
+    const stop = (ev, drop) => {
+      if (ev.pointerId !== id) return;
       window.removeEventListener('pointermove', moveG);
       window.removeEventListener('pointerup', up);
+      window.removeEventListener('pointercancel', cancel);
       ghost?.remove(); ghost = null;
+      if (!dragging || !drop) return;
       const target = document.elementFromPoint(ev.clientX, ev.clientY)?.closest('.pz-cell');
       if (target) tryPlace(idx, Number(target.dataset.i));
     };
-    window.addEventListener('pointermove', moveG);
+    const up = (ev) => stop(ev, true);
+    const cancel = (ev) => stop(ev, false);
+    window.addEventListener('pointermove', moveG, { passive: false });
     window.addEventListener('pointerup', up);
+    window.addEventListener('pointercancel', cancel);
   }
 
   function render() {

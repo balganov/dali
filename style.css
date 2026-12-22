@@ -236,7 +236,8 @@ button.avatar.me { cursor: pointer; }
 .pair-foot .row { margin-top: 0; }
 .pair-card { aspect-ratio: 1; border-radius: 14px; background: linear-gradient(135deg, #7e57c2, #5c6bc0); box-shadow: 0 5px 0 #3f3d8f; display: grid; place-items: center; overflow: hidden; padding: 0; transition: transform .25s; }
 .pair-card .pair-back { font-size: min(5vh, 36px); filter: grayscale(.2); }
-.pair-card.open { background: #fff; box-shadow: 0 5px 0 #e0d6a8; transform: rotateY(0); animation: flipin .3s; }
+.pair-card.open { background: #fff; box-shadow: 0 5px 0 #e0d6a8; }
+.pair-card.flip { animation: flipin .3s; }
 .pair-card.open img { width: 92%; height: 92%; object-fit: contain; }
 .pair-card.done { box-shadow: 0 5px 0 #1b9e3e; outline: 4px solid #4caf50; outline-offset: -4px; }
 .pair-card.miss { outline: 4px solid #ff7043; outline-offset: -4px; }
@@ -393,3 +394,160 @@ button.avatar.me { cursor: pointer; }
 .photo-item { position: relative; }
 .photo-item img { height: 110px; border-radius: 12px; display: block; }
 .photo-item button { position: absolute; top: 4px; right: 4px; background: #fff; }
+
+/* =====================================================================
+   ТЕЛЕФОНЫ. Всё ниже действует только на маленьких экранах:
+   узкий (вертикальный телефон) или низкий (телефон боком).
+   На компьютере и ноутбуке ничего не меняется.
+   ===================================================================== */
+@media (max-width: 700px), (max-height: 500px) and (orientation: landscape) {
+  html, body { overscroll-behavior: none; }
+  body { display: flex; flex-direction: column; }
+  :root { --bar: 54px; }
+  #bar { flex: none; height: auto; min-height: var(--bar); gap: 6px; padding: 5px 8px; flex-wrap: wrap; }
+  #bar .icon-btn, #bar .avatar, #bar:has(.draw-bar) .icon-btn, #bar:has(.draw-bar) .avatar { width: 40px; height: 40px; font-size: 20px; border-radius: 12px; }
+  #bar .avatar { border-radius: 50%; border-width: 3px; }
+  #bar .avatar .dot { width: 13px; height: 13px; border-width: 2px; }
+  #bar .stars, #bar:has(.draw-bar) .stars { font-size: 18px; padding: 3px 10px; }
+  #view { flex: 1; height: auto; min-height: 0; padding: 10px; }
+  .game > * { max-width: 100%; }
+  .game { gap: 10px; }
+  .turn { font-size: 20px; padding: 7px 16px; border-radius: 24px; }
+  .big-btn { font-size: 20px; padding: 12px 22px; border-radius: 20px; }
+  .small-btn { font-size: 16px; padding: 8px 12px; }
+  .row { gap: 10px; margin-top: 10px; }
+  .menu { grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 12px; }
+  .card { border-radius: 22px; }
+  .card-icon { font-size: 46px; }
+  .card-title { font-size: 15px; text-align: center; padding: 0 4px; }
+  .welcome h1 { font-size: 40px; }
+  .welcome .logo { font-size: 80px; }
+  .modal-box { padding: 18px; }
+
+  /* Рисуем: инструменты переезжают во вторую строку панели */
+  #bar:has(.draw-bar) .bar-slot { order: 10; flex-basis: 100%; }
+  .draw-bar { flex-direction: column; gap: 5px; width: 100%; }
+  .draw-tools { flex-wrap: wrap; justify-content: center; gap: 4px; }
+  .draw-tools .tool, .draw-tools .size { width: 36px; height: 36px; font-size: 19px; }
+  .draw-tools .sep { display: none; }
+  .palette { grid-template-columns: repeat(13, minmax(0, 22px)); grid-template-rows: repeat(2, 22px); gap: 3px; }
+  .palette .swatch { width: 22px; height: 22px; }
+  .game-draw { margin: -10px; height: calc(100% + 20px); }
+
+  /* Лабиринт: поле на всю ширину, кнопки под ним */
+  .game-maze { --mc: min(calc((100vw - 36px) / 11), calc((100vh - 430px) / 7)); }
+  .mz-wrap { flex-direction: column; gap: 10px; }
+  .mz-side { gap: 8px; }
+  .mz-info { font-size: 17px; padding: 4px 12px; white-space: normal; }
+  .mz-pad { grid-template-columns: repeat(3, 62px); grid-template-rows: repeat(3, 56px); }
+  .mz-btn { font-size: 32px; border-radius: 16px; }
+  .mz-cell { border-width: 3px; }
+
+  /* Найди пару */
+  .pair-grid { gap: 5px; width: min(100%, calc((100vh - 270px) * var(--cols) / var(--rows))); }
+  .pair-card { border-radius: 10px; box-shadow: 0 3px 0 #3f3d8f; }
+  .pair-foot { flex-direction: column; gap: 6px; }
+  .pair-info { font-size: 18px; }
+
+  /* Пазл: поле сверху, кусочки снизу */
+  .game-puzzle { --pz: min(calc(100vw - 30px), calc(100vh - 420px)); }
+  .pz-wrap { flex-direction: column; gap: 10px; }
+  .pz-tray { width: min(calc(100vw - 20px), 520px); max-height: 30vh; grid-template-columns: repeat(calc(var(--n) + 2), 1fr); gap: 6px; }
+
+  /* Детективы: поле крупнее, подозреваемые мельче */
+  .game-board { --cell: min(calc((100vw - 76px) / 8), calc((100vh - 330px) / 4)); gap: 6px; }
+  .bd-board { gap: 3px; padding: 5px; border-radius: 16px; }
+  .bd-cell { border-radius: 9px; }
+  .bd-top { gap: 6px; }
+  .bd-case, .bd-status { font-size: 16px; padding: 4px 12px; gap: 8px; }
+  .bd-case-icon { font-size: 22px; }
+  .bd-bottom { gap: 8px; flex-direction: column; }
+  .bd-suspects { grid-template-columns: repeat(6, 44px); gap: 5px; }
+  .bd-suspect { width: 44px; height: 44px; border-radius: 10px; padding: 2px; }
+  .bd-suspect .bd-x { font-size: 30px; }
+  .bd-panel { min-width: 0; width: 100%; min-height: 0; padding: 10px 12px; border-radius: 18px; }
+  .bd-big, .bd-msg, .bd-wait { font-size: 18px; }
+  .bd-panel > .dice { font-size: 56px; }
+  .bd-task-icon { font-size: 36px; }
+  .bd-pick { gap: 8px; }
+  .bd-hero { width: 31%; padding: 8px; border-radius: 18px; gap: 6px; }
+  .bd-hero img { width: 100%; height: auto; aspect-ratio: 1; }
+  .bd-hero-name { font-size: 15px; text-align: center; }
+  .bd-case.big { font-size: 18px; padding: 6px 14px; }
+
+  /* Английский */
+  .en-map { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; width: 100%; }
+  .en-topic { padding: 8px; border-radius: 18px; }
+  .en-topic-icon { font-size: 34px; }
+  .en-topic-title { font-size: 17px; }
+  .en-head { gap: 8px; flex-wrap: wrap; justify-content: center; }
+  .en-speak { font-size: 18px; padding: 8px 16px; }
+  .en-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; width: 100%; }
+  .en-card { padding: 8px; border-radius: 18px; min-height: 0; }
+  .en-pic { width: min(110px, 28vw); height: min(110px, 28vw); }
+  .en-pic.big { width: min(220px, 30vh); height: min(220px, 30vh); }
+  .en-big { padding: 10px 16px; }
+  .en-slots, .en-pieces { gap: 8px; min-height: 80px; }
+  .en-piece { width: 88px; min-height: 80px; }
+
+  /* Шифр, загадки */
+  .slots { gap: 5px; flex-wrap: wrap; justify-content: center; }
+  .slot { width: min(52px, calc((100vw - 60px) / 8)); height: 56px; font-size: 28px; border-width: 3px; }
+  .cipher-pic { font-size: min(14vh, 110px); }
+  .riddle-text { font-size: 20px; padding: 14px 16px; }
+
+  /* Квест */
+  .levels { flex-wrap: wrap; justify-content: center; gap: 5px; }
+  .lvl { width: 34px; height: 34px; font-size: 16px; }
+  .quest-head { gap: 8px; }
+  .quest-head .who { font-size: 17px; }
+  .pad { width: 74px; height: 64px; font-size: 32px; border-radius: 18px; }
+  .pad-group { gap: 10px; }
+
+  /* Морской бой, герои, крестики */
+  .sea-grid { --s: min(4.6vh, 8.6vw); }
+  .sea-side.small .sea-grid { --s: min(3vh, 5.6vw); }
+  .sea-boards { gap: 12px; }
+  .hero-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; width: 100%; }
+  .hero-card.big { max-height: 46vh; }
+  .ttt-grid { width: min(52vh, 92vw); }
+
+  /* Праздник с фото */
+  .photo-card img { max-width: 86vw; max-height: 64vh; }
+  .riddle-grid { grid-template-columns: repeat(2, minmax(0, 150px)); gap: 12px; }
+  .riddle-grid.small { grid-template-columns: repeat(4, minmax(0, 72px)); gap: 8px; }
+  .riddle-grid.small .riddle-opt { font-size: 38px; }
+  .riddle-opt { font-size: min(11vh, 80px); border-radius: 20px; }
+  /* на телефоне масштаб листа — щипком двумя пальцами, кнопки ➖➕ не нужны */
+  .draw-tools .tool[title="Уменьшить"], .draw-tools .tool[title="Увеличить"] { display: none; }
+}
+@media (max-width: 700px) {
+  #bar { gap: 4px; padding: 5px 6px; }
+  #bar .players { gap: 4px; }
+  #bar .icon-btn, #bar .avatar, #bar:has(.draw-bar) .icon-btn, #bar:has(.draw-bar) .avatar { width: 36px; height: 36px; font-size: 18px; }
+  #bar .stars, #bar:has(.draw-bar) .stars { font-size: 16px; padding: 3px 8px; gap: 3px; }
+}
+
+/* телефон боком: экран низкий, поэтому всё раскладываем в ширину */
+@media (max-height: 500px) and (orientation: landscape) {
+  #view { padding: 6px 10px; }
+  .turn { font-size: 17px; padding: 5px 14px; }
+  .game { gap: 6px; }
+  .game-maze { --mc: min(calc((100vw - 300px) / 11), calc((100vh - 150px) / 7)); }
+  .mz-wrap { flex-direction: row; }
+  .mz-pad { grid-template-columns: repeat(3, 52px); grid-template-rows: repeat(3, 46px); }
+  .game-puzzle { --pz: min(46vw, calc(100vh - 150px)); }
+  .pz-wrap { flex-direction: row; }
+  .pz-tray { width: 44vw; max-height: calc(100vh - 150px); }
+  .pair-grid { width: min(100%, calc((100vh - 170px) * var(--cols) / var(--rows))); }
+  .game-board { --cell: min(calc((100vw - 76px) / 8), calc((100vh - 200px) / 4)); }
+  .en-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .en-pic { width: min(90px, 22vh); height: min(90px, 22vh); }
+  .en-map { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .pad { width: 70px; height: 56px; }
+  .sea-grid { --s: min(7.4vh, 5vw); }
+  .bd-hero { width: auto; }
+  .bd-hero img { width: 28vh; }
+  .hero-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .hero-card.big { max-height: 62vh; }
+}

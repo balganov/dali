@@ -17,7 +17,7 @@ export function mount(el, ctx) {
   let color = me === 'kid' ? '#d9382b' : '#3131d0';
   let size = SIZES[1];
   let tool = 'pen';
-  let zoomIdx = START_ZOOM;
+  let zf = ZOOMS[START_ZOOM]; // масштаб: кнопки ➖➕ шагают по ZOOMS, щипок двумя пальцами — плавно
   const ops = new Map(); // key -> op
   let lastKey = '';
 
@@ -54,8 +54,8 @@ export function mount(el, ctx) {
       db.push(path, { t: 'c', sid: newSid(), u: me, a: clientId });
     },
   }, '🗑️');
-  const zoomOut = h('button', { class: 'tool', title: 'Уменьшить', onclick: () => setZoom(zoomIdx - 1) }, '➖');
-  const zoomIn = h('button', { class: 'tool', title: 'Увеличить', onclick: () => setZoom(zoomIdx + 1) }, '➕');
+  const zoomOut = h('button', { class: 'tool', title: 'Уменьшить', onclick: () => setZoom([...ZOOMS].reverse().find((z) => z < zf - 0.01) ?? ZOOMS[0]) }, '➖');
+  const zoomIn = h('button', { class: 'tool', title: 'Увеличить', onclick: () => setZoom(ZOOMS.find((z) => z > zf + 0.01) ?? ZOOMS[ZOOMS.length - 1]) }, '➕');
   const swatches = PALETTE.map((c) => h('button', { class: 'swatch', style: `--c:${c}`, onclick: () => { color = c; if (tool === 'move' || tool === 'eraser') tool = 'pen'; sound('tap'); sync(); } }));
 
   // инструменты и палитра живут в верхней жёлтой панели, весь экран под холст
@@ -70,8 +70,8 @@ export function mount(el, ctx) {
     sizeBtns.forEach((b, i) => b.classList.toggle('on', SIZES[i] === size && (tool === 'pen' || tool === 'eraser')));
     swatches.forEach((b, i) => b.classList.toggle('on', PALETTE[i] === color && tool !== 'eraser'));
     canvas.style.cursor = tool === 'move' ? 'grab' : tool === 'fill' ? 'cell' : 'crosshair';
-    zoomOut.disabled = zoomIdx === 0;
-    zoomIn.disabled = zoomIdx === ZOOMS.length - 1;
+    zoomOut.disabled = zf <= ZOOMS[0] + 0.01;
+    zoomIn.disabled = zf >= ZOOMS[ZOOMS.length - 1] - 0.01;
   }
 
   // ---------- масштаб ----------
@@ -80,7 +80,7 @@ export function mount(el, ctx) {
     const cx = (scroller.scrollLeft + scroller.clientWidth / 2) / (canvas.clientWidth || 1);
     const cy = (scroller.scrollTop + scroller.clientHeight / 2) / (canvas.clientHeight || 1);
     const fit = Math.max(0.05, Math.min((r.width - 4) / PW, (r.height - 4) / PH));
-    const s = fit * ZOOMS[zoomIdx];
+    const s = fit * zf;
     canvas.style.width = PW * s + 'px';
     canvas.style.height = PH * s + 'px';
     if (keepCenter) {
@@ -88,10 +88,11 @@ export function mount(el, ctx) {
       scroller.scrollTop = cy * PH * s - scroller.clientHeight / 2;
     }
   }
-  function setZoom(i) {
-    i = Math.max(0, Math.min(ZOOMS.length - 1, i));
-    if (i === zoomIdx) return;
-    zoomIdx = i;
+  const clampZ = (z) => Math.max(ZOOMS[0], Math.min(ZOOMS[ZOOMS.length - 1], z));
+  function setZoom(z) {
+    z = clampZ(z);
+    if (Math.abs(z - zf) < 0.01) return;
+    zf = z;
     sound('tap');
     layout();
     sync();
@@ -101,7 +102,7 @@ export function mount(el, ctx) {
   scroller.addEventListener('wheel', (e) => {
     if (!e.ctrlKey) return; // обычная прокрутка двигает лист, с Ctrl — масштаб
     e.preventDefault();
-    setZoom(zoomIdx + (e.deltaY < 0 ? 1 : -1));
+    if (e.deltaY < 0) zoomIn.click(); else if (e.deltaY > 0) zoomOut.click();
   }, { passive: false });
 
   // ---------- рисование ----------
@@ -221,11 +222,47 @@ export function mount(el, ctx) {
   function flush(end = false) {
     if (!cur || cur.pts.length < 2) return;
     if (!end && cur.pts.length < 6) return;
+    if (!end && performance.now() - cur.t0 < 150) return; // вдруг это начало щипка двумя пальцами
     db.push(path, { t: 's', sid: cur.sid, u: me, a: clientId, c: cur.c, w: cur.w, pts: cur.pts.slice(), k: cur.sent ? 1 : 0, end: end ? 1 : 0 });
     cur.pts = cur.pts.slice(-4);
     cur.sent = true;
   }
+  // ---------- два пальца: масштаб и сдвиг листа, а не рисование ----------
+  const touches = new Map(); // pointerId -> [x, y]
+  let pinch = null, pinchHold = false;
+  const two = () => { const [a, b] = [...touches.values()]; return { d: Math.hypot(a[0] - b[0], a[1] - b[1]) || 1, x: (a[0] + b[0]) / 2, y: (a[1] + b[1]) / 2 }; };
+  function startPinch() {
+    // начатая первым пальцем линия — это не рисунок, убираем её
+    if (cur) {
+      clearInterval(timer);
+      if (cur.raf) cancelAnimationFrame(cur.raf);
+      if (cur.sent) { const del = {}; for (const [k, op] of ops) if (op.sid === cur.sid) del[k] = null; db.update(path, del); }
+      cur = null;
+      rerender();
+    }
+    pan = null;
+    const m = two(), r = scroller.getBoundingClientRect();
+    pinch = { d: m.d, zf, ax: (scroller.scrollLeft + m.x - r.left) / canvas.clientWidth, ay: (scroller.scrollTop + m.y - r.top) / canvas.clientHeight };
+    pinchHold = true;
+  }
+  function movePinch() {
+    const m = two(), r = scroller.getBoundingClientRect();
+    zf = clampZ(pinch.zf * m.d / pinch.d);
+    layout(false);
+    scroller.scrollLeft = pinch.ax * canvas.clientWidth - (m.x - r.left);
+    scroller.scrollTop = pinch.ay * canvas.clientHeight - (m.y - r.top);
+  }
+  function touchUp(e) {
+    if (!touches.delete(e.pointerId)) return;
+    if (touches.size < 2 && pinch) { pinch = null; sync(); }
+    if (touches.size === 0) pinchHold = false;
+  }
   canvas.addEventListener('pointerdown', (e) => {
+    if (e.pointerType === 'touch') {
+      touches.set(e.pointerId, [e.clientX, e.clientY]);
+      if (touches.size >= 2) { startPinch(); return; }
+    }
+    if (pinchHold) return; // после щипка оставшийся палец не рисует
     if (tool === 'move' || e.button === 1) {
       pan = { x: e.clientX, y: e.clientY, l: scroller.scrollLeft, t: scroller.scrollTop };
       canvas.setPointerCapture(e.pointerId);
@@ -239,11 +276,13 @@ export function mount(el, ctx) {
       return;
     }
     canvas.setPointerCapture(e.pointerId);
-    cur = { c: tool === 'eraser' ? '#ffffff' : color, w: tool === 'eraser' ? size * 1.5 : size, pts: pos(e), all: pos(e), sent: false, sid: newSid() };
+    cur = { c: tool === 'eraser' ? '#ffffff' : color, w: tool === 'eraser' ? size * 1.5 : size, pts: pos(e), all: pos(e), sent: false, sid: newSid(), t0: performance.now() };
     paintStroke({ c: cur.c, w: cur.w, pts: cur.pts });
     timer = setInterval(flush, 80);
   });
   canvas.addEventListener('pointermove', (e) => {
+    if (touches.has(e.pointerId)) touches.set(e.pointerId, [e.clientX, e.clientY]);
+    if (pinch) { if (touches.size >= 2) movePinch(); return; }
     if (pan) {
       scroller.scrollLeft = pan.l - (e.clientX - pan.x);
       scroller.scrollTop = pan.t - (e.clientY - pan.y);
@@ -289,8 +328,8 @@ export function mount(el, ctx) {
     flush(true);
     cur = null;
   };
-  canvas.addEventListener('pointerup', end);
-  canvas.addEventListener('pointercancel', end);
+  canvas.addEventListener('pointerup', (e) => { touchUp(e); end(); });
+  canvas.addEventListener('pointercancel', (e) => { touchUp(e); end(); });
 
   function undo() {
     const keys = [...ops.keys()].sort();

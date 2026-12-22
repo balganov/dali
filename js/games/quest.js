@@ -29,17 +29,30 @@ export function mount(el, ctx) {
   const stageEl = h('div', { class: 'quest-stage' }, canvas);
   const header = h('div', { class: 'quest-head' });
   const overlay = h('div', { class: 'quest-overlay', hidden: true });
+  // Кнопки на экране. Каждое касание помним отдельно и отпускаем по любому сигналу «палец убран»
+  // (на телефонах событие отпускания иногда приходит не кнопке, и герой продолжал идти сам).
+  const held = new Map(); // pointerId -> key
+  const kbd = {};
+  const syncKeys = () => { for (const k of ['left', 'right', 'jump']) keys[k] = !!kbd[k] || [...held.values()].includes(k); };
+  const release = (e) => { if (held.delete(e.pointerId)) syncKeys(); };
+  const releaseAll = () => { held.clear(); syncKeys(); };
   const btn = (label, key, cls) => {
     const b = h('button', { class: 'pad ' + cls }, label);
-    const on = (e) => { e.preventDefault(); keys[key] = true; if (key === 'jump') p.buffer = 0.15; };
-    const off = (e) => { e.preventDefault(); keys[key] = false; };
-    b.addEventListener('pointerdown', on);
-    b.addEventListener('pointerup', off);
-    b.addEventListener('pointerleave', off);
-    b.addEventListener('pointercancel', off);
+    b.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      try { b.releasePointerCapture(e.pointerId); } catch { /* нет захвата */ }
+      if (key === 'jump' && !keys.jump) p.buffer = 0.15;
+      held.set(e.pointerId, key); syncKeys();
+    });
+    b.addEventListener('pointerleave', release);
     b.addEventListener('contextmenu', (e) => e.preventDefault());
     return b;
   };
+  window.addEventListener('pointerup', release);
+  window.addEventListener('pointercancel', release);
+  const onTouchEnd = (e) => { if (!e.touches.length) releaseAll(); };
+  window.addEventListener('touchend', onTouchEnd);
+  window.addEventListener('touchcancel', onTouchEnd);
   const pads = h('div', { class: 'pads' },
     h('div', { class: 'pad-group' }, btn('◀', 'left', 'l'), btn('▶', 'right', 'r')),
     h('div', { class: 'pad-group' }, btn('⬆', 'jump', 'j')));
@@ -47,8 +60,8 @@ export function mount(el, ctx) {
   el.append(header, stageEl, pads);
 
   const KEYMAP = { ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right', ArrowUp: 'jump', KeyW: 'jump', Space: 'jump' };
-  const kd = (e) => { const k = KEYMAP[e.code]; if (!k) return; e.preventDefault(); if (k === 'jump' && !keys.jump) p.buffer = 0.15; keys[k] = true; };
-  const ku = (e) => { const k = KEYMAP[e.code]; if (!k) return; e.preventDefault(); keys[k] = false; };
+  const kd = (e) => { const k = KEYMAP[e.code]; if (!k) return; e.preventDefault(); if (k === 'jump' && !keys.jump) p.buffer = 0.15; kbd[k] = true; syncKeys(); };
+  const ku = (e) => { const k = KEYMAP[e.code]; if (!k) return; e.preventDefault(); kbd[k] = false; syncKeys(); };
   window.addEventListener('keydown', kd);
   window.addEventListener('keyup', ku);
 
@@ -235,7 +248,7 @@ export function mount(el, ctx) {
     URL.revokeObjectURL(url);
     worker.onmessage = () => { if (document.hidden) frame(performance.now(), false); };
   } catch { worker = null; }
-  const releaseKeys = () => { for (const k of Object.keys(keys)) keys[k] = false; };
+  const releaseKeys = () => { held.clear(); for (const k in kbd) kbd[k] = false; syncKeys(); };
   const onVis = () => { releaseKeys(); last = performance.now(); acc = 0; };
   document.addEventListener('visibilitychange', onVis);
   window.addEventListener('blur', releaseKeys);
@@ -279,6 +292,8 @@ export function mount(el, ctx) {
     unsubs.forEach((u) => u());
     ro.disconnect();
     window.removeEventListener('keydown', kd);
+    window.removeEventListener('pointerup', release); window.removeEventListener('pointercancel', release);
+    window.removeEventListener('touchend', onTouchEnd); window.removeEventListener('touchcancel', onTouchEnd);
     window.removeEventListener('keyup', ku);
   };
 }
