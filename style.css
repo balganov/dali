@@ -341,3 +341,17 @@ button.avatar.me { cursor: pointer; }
 .mz-btn { font-size: 46px; border-radius: 22px; background: #fff; box-shadow: 0 6px 0 #d7c98f; }
 .mz-btn:disabled { opacity: .35; }
 .mz-up { grid-column: 2; grid-row: 1; } .mz-left { grid-column: 1; grid-row: 2; } .mz-right { grid-column: 3; grid-row: 2; } .mz-down { grid-column: 2; grid-row: 3; }
+
+/* ---------- Общий пазл ---------- */
+.game-puzzle { gap: 12px; --pz: min(46vw, calc(100vh - 290px)); }
+.pz-wrap { display: flex; gap: 24px; align-items: center; }
+.pz-board { position: relative; width: var(--pz); height: var(--pz); display: grid; grid-template-columns: repeat(var(--n), 1fr); grid-template-rows: repeat(var(--n), 1fr); gap: 2px; background: #fff; border-radius: 14px; padding: 6px; box-shadow: 0 6px 0 #d7c98f; }
+.pz-hint { position: absolute; inset: 6px; background-size: 100% 100%; pointer-events: none; border-radius: 8px; }
+.pz-cell { position: relative; border: 2px dashed #e0d6a8; border-radius: 6px; }
+.pz-cell.done { border: none; box-shadow: inset 0 0 0 2px var(--c, transparent); animation: popin .25s; }
+.pz-cell.nope { background: rgba(255, 87, 34, .25); animation: shake .35s; }
+.pz-tray { width: min(40vw, calc(100vh - 290px)); max-height: calc(100vh - 290px); overflow: auto; display: grid; grid-template-columns: repeat(var(--n), 1fr); gap: 8px; align-content: start; padding: 6px; }
+.pz-piece { aspect-ratio: 1; border-radius: 10px; background-color: #fff; box-shadow: 0 4px 0 #d7c98f; cursor: grab; touch-action: none; }
+.pz-piece.sel { outline: 5px solid #ffb400; transform: scale(1.05); }
+.pz-ghost { position: fixed; z-index: 50; pointer-events: none; border-radius: 10px; box-shadow: 0 10px 20px rgba(0,0,0,.3); opacity: .9; background-color: #fff; }
+.pz-done-img { width: min(30vw, 300px); aspect-ratio: 1; background-size: 100% 100%; border-radius: 20px; animation: popin .4s; }
