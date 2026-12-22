@@ -140,7 +140,12 @@ async function makeFirebase(config) {
     ready() {
       first ||= (async () => {
         // возврат со страницы входа Google (запасной способ входа через переход)
-        try { await fb.getRedirectResult(fa); } catch (e) { redirectError = e; console.warn('redirect', e.code || e); }
+        // Только если мы сами уходили на страницу Google: иначе getRedirectResult без нужды
+        // грузит служебную страницу Firebase, а в режиме инкогнито может долго ждать её ответа.
+        if (sessionStorage.getItem('dali.redirect')) {
+          sessionStorage.removeItem('dali.redirect');
+          try { await fb.getRedirectResult(fa); } catch (e) { redirectError = e; console.warn('redirect', e.code || e); }
+        }
         const u = await new Promise((resolve) => { const off = fb.onAuthStateChanged(fa, (x) => { off(); resolve(x); }); });
         if (u) return info(u);
         try { return info((await fb.signInAnonymously(fa)).user); }
@@ -154,7 +159,7 @@ async function makeFirebase(config) {
       first = Promise.resolve(info(res.user));
       return info(res.user);
     },
-    async googleRedirect() { await fb.signInWithRedirect(fa, new fb.GoogleAuthProvider()); },
+    async googleRedirect() { sessionStorage.setItem('dali.redirect', '1'); await fb.signInWithRedirect(fa, new fb.GoogleAuthProvider()); },
     async signOut() { await fb.signOut(fa); first = null; },
     // любое изменение входа (в том числе если окно входа не смогло сообщить результат)
     onChange(cb) {
