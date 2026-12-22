@@ -228,3 +228,15 @@ button.avatar.me { cursor: pointer; }
 /* размеры панели рисования для небольших экранов (после основных правил палитры) */
 @media (min-width: 1181px) and (max-width: 1320px) { .palette { grid-template-columns: repeat(13, 20px); grid-template-rows: repeat(2, 20px); } .palette .swatch { width: 20px; height: 20px; } }
 @media (max-width: 1180px) { .palette { grid-template-columns: repeat(13, 16px); grid-template-rows: repeat(2, 16px); gap: 2px; } .palette .swatch { width: 16px; height: 16px; } }
+
+/* ---------- Найди пару ---------- */
+.game-pair { gap: 12px; }
+.pair-grid { display: grid; grid-template-columns: repeat(var(--cols), minmax(0, 1fr)); gap: 10px; width: min(92vw, calc((100vh - 290px) * var(--cols) / var(--rows))); }
+.pair-card { aspect-ratio: 1; border-radius: 18px; background: linear-gradient(135deg, #7e57c2, #5c6bc0); box-shadow: 0 5px 0 #3f3d8f; display: grid; place-items: center; overflow: hidden; padding: 0; transition: transform .25s; }
+.pair-card .pair-back { font-size: min(6vh, 44px); filter: grayscale(.2); }
+.pair-card.open { background: #fff; box-shadow: 0 5px 0 #e0d6a8; transform: rotateY(0); animation: flipin .3s; }
+.pair-card.open img { width: 92%; height: 92%; object-fit: contain; }
+.pair-card.done { box-shadow: 0 5px 0 #1b9e3e; outline: 4px solid #4caf50; outline-offset: -4px; }
+.pair-card.miss { outline: 4px solid #ff7043; outline-offset: -4px; }
+.pair-info { font-size: 24px; font-weight: 800; white-space: pre; }
+@keyframes flipin { from { transform: rotateY(90deg); } to { transform: rotateY(0); } }

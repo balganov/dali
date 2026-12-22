@@ -8,6 +8,7 @@ import * as sea from './games/sea.js';
 import * as riddle from './games/riddle.js';
 import * as cipher from './games/cipher.js';
 import * as quest from './games/quest.js';
+import * as pair from './games/pair.js';
 
 const GAMES = [
   { id: 'ttt', icon: '✖️⭕', title: 'Крестики', color: '#ff8a65', mod: ttt },
@@ -18,6 +19,7 @@ const GAMES = [
   { id: 'riddle', icon: '❓', title: 'Загадки', color: '#ffb300', mod: riddle },
   { id: 'cipher', icon: '🔐', title: 'Шифры', color: '#7e57c2', mod: cipher },
   { id: 'quest', icon: '🔥💧', title: 'Квест', color: '#ef5350', mod: quest },
+  { id: 'pair', icon: '🃏', title: 'Найди пару', color: '#5c6bc0', mod: pair },
 ];
 export const PLAYERS = {
   host: { icon: '👨🏻', name: 'Взрослый', color: '#3d7bff' },
