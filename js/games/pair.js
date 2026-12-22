@@ -11,17 +11,19 @@ const DECKS = {
 };
 const ALL = [...DECKS.hero.list, ...DECKS.animal.list];
 const byId = (id) => ALL.find((c) => c.id === id);
-const SIZES = [6, 8, 10];
+const PAIRS = 18; // одно поле: 36 карточек, 6 × 6
 
-function fresh(deck = 'animal', pairs = 6, prev) {
+function fresh(deck = 'animal', pairs = PAIRS, prev) {
   const picks = shuffle([...DECKS[deck].list]).slice(0, pairs).map((c) => c.id);
   const cards = shuffle([...picks, ...picks]);
   return { deck, pairs, cards, done: '0'.repeat(cards.length), flip: '', turn: prev?.turn === 'kid' ? 'host' : 'kid', moves: 0, won: false, round: (prev?.round || 0) + 1 };
 }
-const valid = (s) => s && Array.isArray(s.cards) && s.cards.every(byId) && typeof s.done === 'string' && s.done.length === s.cards.length;
+const valid = (s) => s && s.pairs === PAIRS && Array.isArray(s.cards) && s.cards.every(byId) && typeof s.done === 'string' && s.done.length === s.cards.length;
 
 export function mount(el, ctx) {
-  const { initLater, db, base, me, other, h, PLAYERS, sound, confetti, addStar } = ctx;
+  const { initLater, db, base, me, h, PLAYERS, sound, confetti, addStar, onAvatars } = ctx;
+  // картинки загружаем заранее, чтобы открытая карточка не была пустой
+  const cache = ALL.map((c) => { const im = new Image(); im.src = c.img; return im; });
   const path = base + '/hero/pair'; // новые игры хранятся в разделе hero, правила базы менять не нужно
   let state = null;
   let first = true;
@@ -32,7 +34,7 @@ export function mount(el, ctx) {
   function play(i) {
     const s = state;
     if (!s || s.won) return;
-    if (s.turn !== me) { sound('wrong'); return; }
+    if (s.turn !== me) { sound('fail'); return; }
     const f = flips(s);
     if (s.done[i] === '1' || f.includes(i) || f.length >= 2) return;
     sound('pop');
@@ -44,7 +46,7 @@ export function mount(el, ctx) {
       done[a] = done[i] = '1';
       const won = !done.includes('0');
       db.update(path, { flip: '', done: done.join(''), moves, won });
-      if (won) addStar(s.pairs >= 10 ? 3 : 2);
+      if (won) addStar(3);
     } else {
       // не пара: показываем обе карточки чуть больше секунды, потом ход переходит
       const flip = `${a},${i}`;
@@ -64,7 +66,7 @@ export function mount(el, ctx) {
       ? h('div', { class: 'turn', style: '--c:#1b9e3e' }, `🎉 Все пары найдены за ${s.moves} ходов!`)
       : h('div', { class: 'turn' + (mine ? ' pulse' : ''), style: `--c:${PLAYERS[s.turn].color}` },
         mine ? '👆 Твой ход: открой две карточки' : `${PLAYERS[s.turn].icon} ищет пару…`);
-    const cols = s.cards.length <= 12 ? 4 : s.cards.length <= 16 ? 4 : 5;
+    const cols = 6;
     const grid = h('div', { class: 'pair-grid', style: `--cols:${cols};--rows:${Math.ceil(s.cards.length / cols)}` },
       s.cards.map((id, i) => {
         const open = s.done[i] === '1' || f.includes(i);
@@ -75,19 +77,21 @@ export function mount(el, ctx) {
       }));
     const info = h('div', { class: 'pair-info' }, `✅ ${found} из ${s.pairs}   👣 ${s.moves || 0}`);
     const opts = h('div', { class: 'row modes' },
-      Object.entries(DECKS).map(([k, d]) => h('button', { class: 'small-btn' + (k === s.deck ? ' go' : ''), onclick: () => { sound('tap'); db.set(path, fresh(k, s.pairs, s)); } }, d.icon)),
-      SIZES.map((n) => h('button', { class: 'small-btn' + (n === s.pairs ? ' go' : ''), onclick: () => { sound('tap'); db.set(path, fresh(s.deck, n, s)); } }, `${n * 2} 🃏`)),
-      h('button', { class: 'small-btn', onclick: () => { sound('tap'); db.set(path, fresh(s.deck, s.pairs, s)); } }, '🔄 Заново'));
-    el.replaceChildren(header, grid, info, opts);
+      Object.entries(DECKS).map(([k, d]) => h('button', { class: 'small-btn' + (k === s.deck ? ' go' : ''), onclick: () => { sound('tap'); db.set(path, fresh(k, PAIRS, s)); } }, d.icon)),
+      h('button', { class: 'small-btn', onclick: () => { sound('tap'); db.set(path, fresh(s.deck, PAIRS, s)); } }, '🔄 Заново'));
+    el.replaceChildren(header, grid, h('div', { class: 'pair-foot' }, info, opts));
   }
 
   let wasWon = false;
   let lastFlip = '';
+  let lastPairs = 0;
   const unsub = db.onValue(path, (s) => {
     if (!valid(s)) { initLater(path, valid, () => fresh()); return; }
     if (!first) {
       const f = flips(s);
-      if (s.won && !wasWon) { sound('yay', JSON.stringify(s)); confetti(); }
+      const pairsNow = s.done.split('').filter((x) => x === '1').length;
+      if (s.won && !wasWon) { sound('yay', 'pair-won-' + s.round); confetti(); }
+      else if (pairsNow > lastPairs) sound('yay', `pair-${s.round}-${pairsNow}`); // нашли пару: один и тот же звук у обоих
       else if (f.length === 2 && s.flip !== lastFlip && s.turn !== me) sound('pop');
       else if (f.length === 1 && s.flip !== lastFlip && s.turn !== me) sound('pop');
     }
@@ -97,10 +101,11 @@ export function mount(el, ctx) {
       clearTimeout(resolving);
       resolving = setTimeout(() => db.transaction(path, (cur) => (cur && cur.flip === flip ? { ...cur, flip: '', turn: cur.turn === 'kid' ? 'host' : 'kid' } : cur)), 3000);
     }
-    wasWon = s.won; lastFlip = s.flip;
+    wasWon = s.won; lastFlip = s.flip; lastPairs = s.done.split('').filter((x) => x === '1').length;
     state = s;
     first = false;
     render(s);
   });
-  return () => { unsub(); clearTimeout(resolving); };
+  const offAv = onAvatars(() => state && render(state));
+  return () => { unsub(); offAv(); clearTimeout(resolving); cache.length = 0; };
 }

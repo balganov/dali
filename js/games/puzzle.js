@@ -119,5 +119,6 @@ export function mount(el, ctx) {
     first = false;
     render();
   });
-  return () => { unsub(); ghost?.remove(); };
+  const offAv = ctx.onAvatars(() => render());
+  return () => { unsub(); offAv(); ghost?.remove(); };
 }

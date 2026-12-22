@@ -122,7 +122,8 @@ export function mount(el, ctx) {
     const side = h('div', { class: 'mz-side' },
       h('div', { class: 'mz-info' }, `🏁 Уровень ${s.level + 1}`, h('br'), `🕳️ ${traps.length}   💥 ${s.falls || 0}`),
       s.won ? h('button', { class: 'big-btn', onclick: () => { sound('tap'); db.set(path, generate(s.level + 1, s)); } }, '➡️ Дальше') : pad,
-      h('div', { class: 'row' },
+      // кто ведёт и новый лабиринт выбирает взрослый
+      me !== 'host' ? null : h('div', { class: 'row' },
         h('button', { class: 'small-btn', onclick: () => { sound('tap'); db.set(path, { ...generate(s.level, s), walker: other }); } }, `🔄 Ведёт ${PLAYERS[other].icon}`),
         h('button', { class: 'small-btn ghost', title: 'Новый лабиринт', onclick: () => { sound('tap'); db.set(path, generate(s.level, s)); } }, '🎲')));
     el.replaceChildren(title, h('div', { class: 'mz-wrap' }, grid, side));
@@ -134,8 +135,8 @@ export function mount(el, ctx) {
   const unsub = db.onValue(path, (s) => {
     if (!valid(s)) { initLater(path, valid, () => generate(0)); return; }
     if (!first && s.round === last.round) {
-      if ((s.falls || 0) > last.falls) sound('fail');
-      else if (s.won && !last.won) { sound('yay', JSON.stringify(s)); confetti(); }
+      if ((s.falls || 0) > last.falls) sound('fail', `maze-f-${s.round}-${s.falls}`); // у обоих один и тот же звук
+      else if (s.won && !last.won) { sound('yay', `maze-w-${s.round}`); confetti(); }
       else if (s.pos !== last.pos && s.walker !== me) sound('jump');
     }
     last = { pos: s.pos, falls: s.falls || 0, won: s.won, round: s.round };
@@ -143,5 +144,6 @@ export function mount(el, ctx) {
     first = false;
     render();
   });
-  return () => { unsub(); window.removeEventListener('keydown', kd); };
+  const offAv = ctx.onAvatars(() => render());
+  return () => { unsub(); offAv(); window.removeEventListener('keydown', kd); };
 }

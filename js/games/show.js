@@ -153,5 +153,6 @@ export function mountShow(el, ctx, cfg) {
       lastSolved = s.solved;
     }),
   ];
+  unsubs.push(ctx.onAvatars(() => state && render(state)));
   return () => unsubs.forEach((u) => u());
 }

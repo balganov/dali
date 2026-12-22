@@ -266,5 +266,6 @@ export function mount(el, ctx) {
     stepTokens();
     first = false;
   });
-  return () => { unsub(); clearTimeout(stepTimer); };
+  const offAv = ctx.onAvatars(() => render());
+  return () => { unsub(); offAv(); clearTimeout(stepTimer); };
 }

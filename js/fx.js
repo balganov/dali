@@ -104,7 +104,7 @@ export function sound(name, seed) {
     if (name === 'splash') { tone(300, 0, 0.15, 'sine', 0.1); tone(200, 0.08, 0.2, 'sine', 0.08); }
     if (name in SAMPLES) loadSamples();
     if (name === 'yay' && !playSample('yay', seed)) [523, 659, 784, 1047].forEach((f, i) => tone(f, i * 0.12, 0.3, 'triangle'));
-    if (name === 'fail' && !playSample('fail')) { tone(220, 0, 0.18, 'sawtooth', 0.08); tone(180, 0.15, 0.25, 'sawtooth', 0.08); }
+    if (name === 'fail' && !playSample('fail', seed)) { tone(220, 0, 0.18, 'sawtooth', 0.08); tone(180, 0.15, 0.25, 'sawtooth', 0.08); }
     if (name === 'boom' && !playSample('boom')) explosion(0, 0.9, 0.7, 2500);
     if (name === 'sink' && !playSample('sink')) { explosion(0, 1.4, 0.8, 3200); explosion(0.25, 1.6, 0.6, 1500); explosion(0.55, 1.8, 0.4, 900); }
     if (name === 'gem') [1200, 1600].forEach((f, i) => tone(f, i * 0.06, 0.12, 'sine', 0.1));

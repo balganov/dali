@@ -25,7 +25,7 @@ const GAMES = [
   { id: 'quest', icon: '🔥💧', title: 'Квест', color: '#ef5350', mod: quest },
   { id: 'pair', icon: '🃏', title: 'Найди пару', color: '#5c6bc0', mod: pair },
   { id: 'board', icon: '🕵️', title: 'Детективы', color: '#43a047', mod: board },
-  { id: 'english', icon: '🇬🇧', title: 'Английский', color: '#1e88e5', mod: english },
+  { id: 'english', icon: '', img: 'img/us-flag.svg', title: 'Английский', color: '#1e88e5', mod: english },
   { id: 'maze', icon: '🧭', title: 'Лабиринт', color: '#8d6e63', mod: maze },
   { id: 'puzzle', icon: '🧩', title: 'Пазл', color: '#00897b', mod: puzzle },
 ];
@@ -347,7 +347,9 @@ async function startRoom(id) {
 
   const ctx = {
     db, base, me, other, PLAYERS, h, sound, confetti, isHost,
-    barSlot: h('div', { class: 'bar-slot' }), // игра может положить сюда свои инструменты
+    barSlot: h('div', { class: 'bar-slot' }),
+    // игра перерисовывается, когда кто-то сменил значок
+    onAvatars: (fn) => { window.addEventListener('dali-avatars', fn); return () => window.removeEventListener('dali-avatars', fn); }, // игра может положить сюда свои инструменты
     addStar: (n = 1) => db.transaction(base + '/stars', (v) => (v || 0) + n),
     // Начальное состояние игры создаёт взрослый. Ребёнок делает это сам, только если
     // через 1,5 секунды состояния всё ещё нет (взрослый не в сети). Транзакция не затрёт чужое.
@@ -418,6 +420,7 @@ function buildBar(ctx, id) {
       const face = bar.querySelector(`.avatar[data-p="${key}"] .face`);
       if (face) face.textContent = PLAYERS[key].icon;
     }
+    window.dispatchEvent(new Event('dali-avatars')); // игры перерисуются с новыми значками
   });
   let lastStars = null;
   db.onValue(base + '/stars', (v) => {
@@ -451,7 +454,7 @@ function showMenu(ctx, view) {
       class: 'card', style: `--c:${g.color}`,
       onclick: () => { sound('pop'); ctx.db.set(ctx.base + '/game', g.id); },
     },
-    h('span', { class: 'card-icon' }, g.icon),
+    g.img ? h('img', { class: 'card-img', src: g.img, alt: '' }) : h('span', { class: 'card-icon' }, g.icon),
     h('span', { class: 'card-title' }, g.title)),
   );
   view.append(h('div', { class: 'menu' }, cards));

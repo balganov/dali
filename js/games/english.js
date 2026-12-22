@@ -14,17 +14,23 @@ const wordOf = (lvl, en) => lvl.topic.words.find((w) => w.en === en);
 
 // ---------- озвучка (только в этой игре) ----------
 let voice = null;
+// Самый живой из доступных голосов: «естественные» голоса Edge и Windows (Natural/Online),
+// потом голос Google, потом системные. Роботизированные голоса (David, Zira и т.п.) — в последнюю очередь.
+const VOICE_RANK = [/natural/i, /online/i, /Google US English/i, /Samantha|Ava|Allison|Susan|Joelle/i, /Google UK English Female/i, /Google/i];
 function pickVoice() {
-  const vs = window.speechSynthesis?.getVoices() || [];
-  voice = vs.find((v) => v.lang === 'en-US' && /Google|Samantha|Microsoft/.test(v.name)) || vs.find((v) => v.lang?.startsWith('en-US')) || vs.find((v) => v.lang?.startsWith('en')) || null;
+  const vs = (window.speechSynthesis?.getVoices() || []).filter((v) => /^en[-_]/i.test(v.lang));
+  const score = (v) => { const i = VOICE_RANK.findIndex((re) => re.test(v.name)); return (i < 0 ? 99 : i) * 2 + (/en[-_]US/i.test(v.lang) ? 0 : 1); };
+  voice = vs.sort((a, b) => score(a) - score(b))[0] || null;
 }
 if (window.speechSynthesis) { pickVoice(); speechSynthesis.addEventListener?.('voiceschanged', pickVoice); }
 function say(text) {
   if (isMuted() || !window.speechSynthesis) return;
   try {
-    speechSynthesis.cancel();
-    const u = new SpeechSynthesisUtterance(text);
-    u.lang = 'en-US'; u.rate = 0.8;
+    // cancel() прямо перед speak() обрезает начало или конец слова в Chrome, поэтому только если что-то звучит
+    if (speechSynthesis.speaking || speechSynthesis.pending) speechSynthesis.cancel();
+    // точка в конце помогает голосу договорить короткое слово до конца
+    const u = new SpeechSynthesisUtterance(/[.!?]$/.test(text) ? text : text + '.');
+    u.lang = voice?.lang || 'en-US'; u.rate = 0.85; u.pitch = 1.05;
     if (voice) u.voice = voice;
     speechSynthesis.speak(u);
   } catch { /* без озвучки */ }
@@ -78,7 +84,7 @@ export function mount(el, ctx) {
   }
   const wrongList = (s, who) => (s.wrong?.[who] ? String(s.wrong[who]).split(',') : []);
   function markWrong(s, who, en) {
-    sound('wrong');
+    sound('fail');
     db.update(path, { ['wrong/' + who]: [...wrongList(s, who), en].join(','), miss: true });
   }
 
@@ -87,7 +93,7 @@ export function mount(el, ctx) {
     const s = state; const t = s.tasks[s.i];
     if (s.picks?.[me] === t.word) return;
     if (en !== t.word) { markWrong(s, me, en); return; }
-    sound('pop'); say(en);
+    sound('yay'); setTimeout(() => say(en), 1300);
     db.transaction(path, (cur) => {
       if (!cur || cur.i !== s.i || cur.phase !== 'play') return cur;
       return { ...cur, picks: { ...(cur.picks || {}), [me]: en } };
@@ -115,7 +121,7 @@ export function mount(el, ctx) {
     const s = state; const t = s.tasks[s.i];
     if (s.pick === t.word) return;
     if (en !== t.word) { markWrong(s, me, en); return; }
-    sound('pop');
+    sound('yay');
     db.update(path, { pick: en });
     setTimeout(() => advance(s.i), 1400);
   }
@@ -127,10 +133,10 @@ export function mount(el, ctx) {
     const turn = step % 2 === 0 ? 'kid' : 'host';
     if (step >= pieces.length) return;
     if (turn !== me) { sound('wrong'); return; }
-    if (k !== step) { sound('wrong'); db.update(path, { miss: true }); return; }
+    if (k !== step) { sound('fail'); db.update(path, { miss: true }); return; }
     sound('pop'); say(pieces[k][0]);
     db.update(path, { step: step + 1 });
-    if (step + 1 >= pieces.length) setTimeout(() => advance(s.i), 2500);
+    if (step + 1 >= pieces.length) { setTimeout(() => sound('yay', 'eng-p' + s.round + s.i), 500); setTimeout(() => advance(s.i), 3500); }
   }
 
   // ---------- картинки ----------
@@ -147,7 +153,7 @@ export function mount(el, ctx) {
   function renderMap(s) {
     const done = s.done || {};
     el.replaceChildren(
-      h('div', { class: 'turn', style: '--c:#1e88e5' }, '🇬🇧 Английский вдвоём: выберите уровень'),
+      h('div', { class: 'turn', style: '--c:#1e88e5' }, 'Английский вдвоём: выберите уровень'),
       h('div', { class: 'en-map' }, TOPICS.map((t) => h('div', { class: 'en-topic' },
         h('div', { class: 'en-topic-icon' }, t.icon), h('div', { class: 'en-topic-title' }, t.title),
         h('div', { class: 'row' }, [1, 2].map((n) => {
@@ -249,10 +255,10 @@ export function mount(el, ctx) {
         if (t.type === 'listen') setTimeout(() => say(t.word), 400);
         if (t.type === 'phrase') setTimeout(() => say(lvl.topic.phrase(wordOf(lvl, t.word)).map((p) => p[0]).join(' ')), 400);
       }
-      if (s.phase === 'play' && key === last.key && s.matched !== last.matched && s.last) { sound('star'); if (me === 'kid') say(s.last); }
-      if (s.phase === 'play' && key === last.key && (s.flop || 0) > last.flop) sound('wrong');
+      if (s.phase === 'play' && key === last.key && s.matched !== last.matched && s.last) { sound('yay', 'eng-' + s.round + s.matched); if (me === 'kid') setTimeout(() => say(s.last), 1300); }
+      if (s.phase === 'play' && key === last.key && (s.flop || 0) > last.flop) sound('fail', 'eng-f' + s.round + s.flop);
       const t = s.tasks?.[s.i];
-      if (t?.type === 'phrase' && key === last.key && s.step >= 0 && s.step !== last.step && s.step === t.order.length) setTimeout(() => say(levelById(s.level).topic.phrase(wordOf(levelById(s.level), t.word)).map((p) => p[0]).join(' ')), 700);
+      if (t?.type === 'phrase' && key === last.key && s.step >= 0 && s.step !== last.step && s.step === t.order.length) setTimeout(() => say(levelById(s.level).topic.phrase(wordOf(levelById(s.level), t.word)).map((p) => p[0]).join(' ')), 2000);
     }
     // задание выполнено обоими: переходим дальше (переход защищён от двойного срабатывания)
     if (s.phase === 'play') {
