@@ -110,7 +110,6 @@ function signInGoogle() {
       h('h2', {}, '🔑 Вход через Google'),
       h('p', {}, 'Выберите аккаунт в открывшемся окне Google.'),
       h('div', { class: 'row' },
-        h('button', { class: 'big-btn ghost', onclick: redirect }, 'Окно не открылось? Войти по-другому'),
         h('button', { class: 'big-btn ghost', onclick: close }, 'Отмена'))));
   document.body.append(modal);
   const fail = (e) => {
@@ -142,15 +141,16 @@ const withTimeout = (p, ms = 6000) => Promise.race([p, new Promise((_, rej) => s
 // После входа привязываем их к аккаунту, чтобы они были видны на всех устройствах.
 async function claimLegacyRooms() {
   if (!isAdult() || !myRooms().length) return;
+  const keep = [];
   for (const r of myRooms()) {
     try {
       const [owner, created, deleted] = await withTimeout(Promise.all(['owner', 'created', 'deleted'].map((k) => db.once(`rooms/${r.id}/${k}`))));
       if (!owner && created && !deleted) {
         await withTimeout(db.update('', { [`rooms/${r.id}/owner`]: user.uid, [`owners/${user.uid}/rooms/${r.id}`]: r.at || Date.now() }));
       }
-    } catch (e) { console.warn('claim', r.id, e); }
+    } catch (e) { console.warn('claim', r.id, e); keep.push(r); } // не вышло — попробуем при следующем входе
   }
-  localStorage.removeItem('dali.rooms');
+  if (keep.length) store.put('dali.rooms', keep); else localStorage.removeItem('dali.rooms');
 }
 
 async function createRoom() {
@@ -160,9 +160,19 @@ async function createRoom() {
     await db.set(`rooms/${id}/created`, Date.now());
     return id;
   }
+  const denied = (e) => /permission/i.test(String(e?.code || e?.message || e));
+  let count;
   try {
-    const count = Object.keys((await withTimeout(db.once(`owners/${user.uid}/rooms`))) || {}).length;
-    if (count >= MAX_ROOMS) { alertBox('Слишком много комнат', `Можно держать до ${MAX_ROOMS} комнат. Удалите ненужные и создайте новую.`); return null; }
+    count = Object.keys((await withTimeout(db.once(`owners/${user.uid}/rooms`))) || {}).length;
+  } catch (e) {
+    console.warn(e);
+    alertBox('Комната не создалась', denied(e)
+      ? 'База Firebase ещё работает со старыми правилами. Опубликуйте новые правила (Realtime Database → Rules) и попробуйте снова.'
+      : 'Нет связи с базой. Проверьте интернет и попробуйте ещё раз.');
+    return null;
+  }
+  if (count >= MAX_ROOMS) { alertBox('Слишком много комнат', `Можно держать до ${MAX_ROOMS} комнат. Удалите ненужные и создайте новую.`); return null; }
+  try {
     await withTimeout(db.update('', {
       [`rooms/${id}/owner`]: user.uid,
       [`rooms/${id}/created`]: db.TS,
@@ -171,8 +181,8 @@ async function createRoom() {
     }), 10000);
   } catch (e) {
     console.warn(e);
-    alertBox('Комната не создалась', String(e.message || e).includes('ermission')
-      ? 'Комнаты можно создавать не чаще раза в несколько секунд. Подождите немного и попробуйте снова.'
+    alertBox('Комната не создалась', denied(e)
+      ? 'Комнаты можно создавать не чаще раза в 5 секунд. Подождите немного и попробуйте снова.'
       : 'Нет связи с базой. Проверьте интернет и попробуйте ещё раз.');
     return null;
   }
