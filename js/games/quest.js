@@ -84,7 +84,7 @@ export function mount(el, ctx) {
       h('div', { class: 'quest-win' },
         h('div', { class: 'big' }, next != null ? '🎉' : '🏆'),
         h('div', {}, next != null ? 'Уровень пройден! +3 ⭐' : 'Все уровни пройдены! +3 ⭐'),
-        next != null ? h('button', { class: 'big-btn', onclick: () => goLevel(next) }, '➡️ Дальше') : null,
+        ...(next != null ? [h('button', { class: 'big-btn', onclick: () => goLevel(next) }, '➡️ Дальше')] : []),
       ));
   }
 
@@ -199,8 +199,7 @@ export function mount(el, ctx) {
 
   // ---------- цикл ----------
   let raf = 0, last = performance.now(), acc = 0, sendAt = 0, lastSent = '', lastBeat = 0;
-  function loop(now) {
-    raf = requestAnimationFrame(loop);
+  function frame(now, visible) {
     if (!world) return;
     acc = Math.min(0.25, acc + (now - last) / 1000);
     last = now;
@@ -208,24 +207,40 @@ export function mount(el, ctx) {
     while (acc >= 1 / 60) { if (!qs.won) tick(1 / 60); acc -= 1 / 60; }
     remote.x += (remote.tx - remote.x) * 0.35;
     remote.y += (remote.ty - remote.y) * 0.35;
-    draw();
+    if (visible) draw();
     if (now > sendAt) {
       sendAt = now + 66;
       const msg = { x: Math.round(p.x), y: Math.round(p.y), f: p.f, d: !!p.d, l: levelIdx, t: Date.now() };
       const key = `${msg.x},${msg.y},${msg.f},${msg.d},${msg.l}`;
       if (key !== lastSent || now - lastBeat > 1000) { lastSent = key; lastBeat = now; db.set(`${base}/questpos/${me}`, msg); }
     }
-    // уровень пройден: проверяет взрослый, чтобы звёзды не начислились дважды
-    if (isHost && !qs.won && p.d && remote.d && remote.l === levelIdx && remote.seen && Date.now() - remote.seen < 3000) {
+    // уровень пройден: замечает любой из двоих (звёзды начисляет только взрослый, см. onValue)
+    if (!qs.won && p.d && remote.d && remote.l === levelIdx && remote.seen && Date.now() - remote.seen < 3000) {
       qs.won = true;
       db.update(path, { won: true, ['done/' + levelIdx]: true });
-      addStar(3);
     }
   }
+  function loop(now) {
+    raf = requestAnimationFrame(loop);
+    if (!document.hidden) frame(now, true);
+  }
   raf = requestAnimationFrame(loop);
+  // Свёрнутая вкладка: браузер останавливает requestAnimationFrame и замедляет таймеры,
+  // поэтому игра продолжает идти по сигналам фонового потока (Worker их не замедляет).
+  let worker = null;
+  try {
+    const url = URL.createObjectURL(new Blob(['setInterval(() => postMessage(0), 33);'], { type: 'text/javascript' }));
+    worker = new Worker(url);
+    URL.revokeObjectURL(url);
+    worker.onmessage = () => { if (document.hidden) frame(performance.now(), false); };
+  } catch { worker = null; }
+  const releaseKeys = () => { for (const k of Object.keys(keys)) keys[k] = false; };
+  const onVis = () => { releaseKeys(); last = performance.now(); acc = 0; };
+  document.addEventListener('visibilitychange', onVis);
+  window.addEventListener('blur', releaseKeys);
 
   // ---------- синхронизация ----------
-  let wasWon = false;
+  let wasWon = false, firstSnap = true;
   const valid = (v) => v && v.level != null && LEVELS[v.level];
   const unsubs = [
     db.onValue(path, (s) => {
@@ -236,8 +251,12 @@ export function mount(el, ctx) {
       if (changed) loadLevel(s.level);
       renderHeader();
       showOverlay(qs.won);
-      if (qs.won && !wasWon) { sound('win'); confetti(); }
+      if (qs.won && !wasWon && !firstSnap) {
+        sound('win'); confetti();
+        if (isHost) addStar(3);
+      }
       wasWon = qs.won;
+      firstSnap = false;
     }),
     db.onValue(`${base}/questpos/${other}`, (v) => {
       if (!v) return;
@@ -251,6 +270,9 @@ export function mount(el, ctx) {
 
   return () => {
     cancelAnimationFrame(raf);
+    worker?.terminate();
+    document.removeEventListener('visibilitychange', onVis);
+    window.removeEventListener('blur', releaseKeys);
     unsubs.forEach((u) => u());
     ro.disconnect();
     window.removeEventListener('keydown', kd);

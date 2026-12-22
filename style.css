@@ -50,8 +50,8 @@ button:active { transform: scale(0.95); }
 .turn.pulse { animation: pulse 1.2s infinite; }
 @keyframes pulse { 50% { transform: scale(1.06); } }
 
-.ttt-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; width: min(62vh, 90vw); aspect-ratio: 1; }
-.ttt-cell { border-radius: 24px; background: #fff; font-size: min(12vh, 18vw); font-weight: 900; font-variant-emoji: text; box-shadow: 0 6px 0 #e8dcb0; display: grid; place-items: center; }
+.ttt-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-template-rows: repeat(3, minmax(0, 1fr)); gap: 12px; width: min(62vh, 90vw); aspect-ratio: 1; }
+.ttt-cell { min-width: 0; min-height: 0; overflow: hidden; line-height: 1; padding: 0; border-radius: 24px; background: #fff; font-size: min(12vh, 18vw); font-weight: 900; font-variant-emoji: text; box-shadow: 0 6px 0 #e8dcb0; display: grid; place-items: center; }
 .ttt-cell.mine:hover { background: #fffbe8; }
 .ttt-cell.filled { animation: popin .25s; }
 .ttt-cell.win { background: #c8f7c5; animation: pulse 1s infinite; }
@@ -182,15 +182,19 @@ button.avatar.me { cursor: pointer; }
 .emoji-pick.big button { font-size: 44px; width: 72px; height: 72px; }
 
 /* ---------- доска ---------- */
-.game-draw { flex-direction: row; align-items: stretch; gap: 10px; margin: -12px; height: calc(100% + 24px); }
-.draw-side { display: flex; flex-direction: column; gap: 10px; overflow-y: auto; flex: none; padding: 2px 2px 6px; width: 104px; }
-.draw-tools { display: grid; grid-template-columns: repeat(2, 46px); gap: 8px; justify-content: space-between; }
-.draw-tools .tool, .draw-tools .size { width: 46px; height: 46px; font-size: 24px; }
+.game-draw { margin: -12px; height: calc(100% + 24px); }
+.bar-slot { flex: 1; min-width: 0; display: flex; justify-content: center; align-items: center; }
+.draw-bar { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.draw-tools { display: flex; gap: 4px; align-items: center; }
+.draw-tools .tool, .draw-tools .size { width: 34px; height: 34px; font-size: 18px; border-radius: 12px; flex: none; box-shadow: 0 3px 0 #e0c060; }
+.draw-tools .sep { width: 2px; height: 26px; background: #e0c060; border-radius: 1px; margin: 0 2px; }
+.draw-tools .size span { transform: scale(.75); }
+@media (max-width: 1180px) { #bar { gap: 8px; padding: 0 10px; } #bar .icon-btn, #bar .avatar { width: 44px; height: 44px; font-size: 22px; } #bar .stars { font-size: 22px; padding: 4px 12px; } .palette { grid-template-columns: repeat(13, 15px); } .palette .swatch { width: 15px; } .draw-tools .tool, .draw-tools .size { width: 30px; height: 30px; font-size: 16px; } }
 .board-scroll { flex: 1; width: 100%; min-height: 0; overflow: auto; display: grid; place-items: center; background: #efe6c8; border-radius: 18px; }
 .board { background: #fff; touch-action: none; display: block; margin: auto; box-shadow: 0 4px 12px rgba(0,0,0,.15); }
-.palette { display: grid; grid-template-columns: repeat(2, 46px); grid-template-rows: repeat(13, 24px); grid-auto-flow: column; gap: 4px 8px; justify-content: space-between; }
-.palette .swatch { width: 46px; height: 24px; border-radius: 7px; border: 2px solid #fff; box-shadow: 0 2px 0 #ccc; }
-.palette .swatch.on { outline: 4px solid #ffb400; outline-offset: 1px; }
+.palette { display: grid; grid-template-columns: repeat(13, 18px); grid-template-rows: repeat(2, 17px); gap: 3px; }
+.palette .swatch { width: 18px; height: 17px; border-radius: 5px; border: 2px solid #fff; box-shadow: none; }
+.palette .swatch.on { outline: 3px solid #e65100; outline-offset: 0; }
 .tool:disabled { opacity: .35; }
 
 

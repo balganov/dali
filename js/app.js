@@ -1,8 +1,9 @@
 import { db } from './sync.js';
-import { sound, confetti, toggleMute, isMuted } from './fx.js';
+import { sound, confetti, toggleMute, isMuted, preloadSamples } from './fx.js';
 import * as ttt from './games/ttt.js';
 import * as draw from './games/draw.js';
 import * as hero from './games/hero.js';
+import * as animal from './games/animal.js';
 import * as sea from './games/sea.js';
 import * as riddle from './games/riddle.js';
 import * as cipher from './games/cipher.js';
@@ -12,6 +13,7 @@ const GAMES = [
   { id: 'ttt', icon: '✖️⭕', title: 'Крестики', color: '#ff8a65', mod: ttt },
   { id: 'draw', icon: '🎨', title: 'Рисуем', color: '#4fc3f7', mod: draw },
   { id: 'hero', icon: '🦸', title: 'Покажи героя', color: '#ba68c8', mod: hero },
+  { id: 'animal', icon: '🦁', title: 'Покажи животное', color: '#8bc34a', mod: animal },
   { id: 'sea', icon: '🚢', title: 'Морской бой', color: '#26a69a', mod: sea },
   { id: 'riddle', icon: '❓', title: 'Загадки', color: '#ffb300', mod: riddle },
   { id: 'cipher', icon: '🔐', title: 'Шифры', color: '#7e57c2', mod: cipher },
@@ -333,6 +335,7 @@ async function startRoom(id) {
 
   const ctx = {
     db, base, me, other, PLAYERS, h, sound, confetti, isHost,
+    barSlot: h('div', { class: 'bar-slot' }), // игра может положить сюда свои инструменты
     addStar: (n = 1) => db.transaction(base + '/stars', (v) => (v || 0) + n),
     // Начальное состояние игры создаёт взрослый. Ребёнок делает это сам, только если
     // через 1,5 секунды состояния всё ещё нет (взрослый не в сети). Транзакция не затрёт чужое.
@@ -355,12 +358,14 @@ async function startRoom(id) {
     if (current.id === gameId) return;
     try { current.cleanup?.(); } catch (e) { console.error(e); }
     view.replaceChildren();
+    ctx.barSlot.replaceChildren();
     const game = GAMES.find((g) => g.id === gameId);
     if (!game) {
       current = { id: null };
       showMenu(ctx, view);
       return;
     }
+    if (game.id === 'sea') preloadSamples();
     const wrap = h('div', { class: 'game game-' + game.id });
     view.append(wrap);
     try {
@@ -390,7 +395,7 @@ function buildBar(ctx, id) {
   const homeBtn = h('button', { class: 'icon-btn', title: 'Все игры', onclick: () => { sound('tap'); db.set(base + '/game', null); } }, '🏠');
   const shareBtn = isHost ? h('button', { class: 'icon-btn', title: 'Ссылка для ребёнка', onclick: () => showShare(id) }, '🔗') : null;
   const exitBtn = isHost ? h('button', { class: 'icon-btn', title: 'Мои комнаты', onclick: () => { location.href = location.pathname; } }, '🚪') : null;
-  bar.replaceChildren(homeBtn, h('div', { class: 'players' }, avatars), stars, h('div', { class: 'spacer' }), ...[shareBtn, muteBtn, exitBtn].filter(Boolean));
+  bar.replaceChildren(homeBtn, h('div', { class: 'players' }, avatars), stars, ctx.barSlot, ...[shareBtn, muteBtn, exitBtn].filter(Boolean));
 
   db.onValue(base + '/presence', (p) => {
     for (const el of bar.querySelectorAll('.avatar')) el.classList.toggle('online', !!p?.[el.dataset.p]);

@@ -51,16 +51,44 @@ function explosion(start, dur, vol, cutoff) {
   o.stop(t + 0.5);
 }
 
+// Звуки из файлов (морской бой). Загружаются заранее; пока файл не готов, играет синтезированный взрыв.
+const SAMPLES = { boom: 'sounds/hit.mp3', sink: 'sounds/sink.mp3' };
+const buffers = {};
+function loadSamples() {
+  ctx ||= new (window.AudioContext || window.webkitAudioContext)();
+  for (const [name, url] of Object.entries(SAMPLES)) {
+    if (buffers[name] !== undefined) continue;
+    buffers[name] = null;
+    fetch(url).then((r) => r.arrayBuffer()).then((b) => ctx.decodeAudioData(b)).then((buf) => { buffers[name] = buf; })
+      .catch(() => { delete buffers[name]; });
+  }
+}
+let current = null;
+function playSample(name) {
+  const buf = buffers[name];
+  if (!buf) return false;
+  try { current?.stop(); } catch { /* уже закончился */ }
+  const src = ctx.createBufferSource();
+  src.buffer = buf;
+  src.connect(ctx.destination);
+  src.start();
+  current = src;
+  return true;
+}
+export function preloadSamples() { try { loadSamples(); } catch { /* без звука */ } }
+
 export function sound(name) {
   if (muted) return;
   try {
+    if (ctx?.state === 'suspended') ctx.resume();
     if (name === 'pop') tone(660, 0, 0.12, 'triangle');
     if (name === 'tap') tone(880, 0, 0.06, 'sine', 0.08);
     if (name === 'wrong') { tone(220, 0, 0.18, 'sawtooth', 0.08); tone(180, 0.15, 0.25, 'sawtooth', 0.08); }
     if (name === 'win') [523, 659, 784, 1047].forEach((f, i) => tone(f, i * 0.12, 0.3, 'triangle'));
     if (name === 'splash') { tone(300, 0, 0.15, 'sine', 0.1); tone(200, 0.08, 0.2, 'sine', 0.08); }
-    if (name === 'boom') explosion(0, 0.9, 0.7, 2500);
-    if (name === 'sink') { explosion(0, 1.4, 0.8, 3200); explosion(0.25, 1.6, 0.6, 1500); explosion(0.55, 1.8, 0.4, 900); }
+    if (name in SAMPLES) loadSamples();
+    if (name === 'boom' && !playSample('boom')) explosion(0, 0.9, 0.7, 2500);
+    if (name === 'sink' && !playSample('sink')) { explosion(0, 1.4, 0.8, 3200); explosion(0.25, 1.6, 0.6, 1500); explosion(0.55, 1.8, 0.4, 900); }
     if (name === 'gem') [1200, 1600].forEach((f, i) => tone(f, i * 0.06, 0.12, 'sine', 0.1));
     if (name === 'jump') tone(500, 0, 0.08, 'square', 0.04);
     if (name === 'die') [500, 350, 200].forEach((f, i) => tone(f, i * 0.08, 0.15, 'triangle', 0.12));

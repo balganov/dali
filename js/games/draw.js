@@ -11,7 +11,7 @@ const ZOOMS = [1, 1.5, 2, 3, 4, 6]; // 1 = весь лист на экране
 const START_ZOOM = 4;
 
 export function mount(el, ctx) {
-  const { db, base, h, sound, me } = ctx;
+  const { db, base, h, sound, me, barSlot } = ctx;
   const path = base + '/draw/ops';
   const clientId = Math.random().toString(36).slice(2, 10);
   let color = me === 'kid' ? '#d9382b' : '#3131d0';
@@ -22,7 +22,8 @@ export function mount(el, ctx) {
   let lastKey = '';
 
   const canvas = h('canvas', { class: 'board', width: PW, height: PH });
-  const g = canvas.getContext('2d', { willReadFrequently: true });
+  // без willReadFrequently: холст рисуется видеокартой, линии не отстают от курсора
+  const g = canvas.getContext('2d');
   const scroller = h('div', { class: 'board-scroll' }, canvas);
 
   // ---------- панель ----------
@@ -57,13 +58,12 @@ export function mount(el, ctx) {
   const zoomIn = h('button', { class: 'tool', title: 'Увеличить', onclick: () => setZoom(zoomIdx + 1) }, '➕');
   const swatches = PALETTE.map((c) => h('button', { class: 'swatch', style: `--c:${c}`, onclick: () => { color = c; if (tool === 'move') tool = 'pen'; sound('tap'); sync(); } }));
 
-  el.append(
-    h('div', { class: 'draw-side' },
-      // по строкам: чем рисуем · толщина · отмена и очистка · масштаб
-      h('div', { class: 'draw-tools' }, toolBtns[0], toolBtns[1], sizeBtns[0], sizeBtns[1], sizeBtns[2], toolBtns[2], undoBtn, trash, zoomIn, zoomOut),
-      h('div', { class: 'palette' }, swatches)),
-    scroller,
-  );
+  // инструменты и палитра живут в верхней жёлтой панели, весь экран под холст
+  barSlot.replaceChildren(h('div', { class: 'draw-bar' },
+    h('div', { class: 'draw-tools' }, toolBtns[0], toolBtns[1], toolBtns[2], h('i', { class: 'sep' }),
+      sizeBtns, h('i', { class: 'sep' }), undoBtn, trash, h('i', { class: 'sep' }), zoomOut, zoomIn),
+    h('div', { class: 'palette' }, swatches)));
+  el.append(scroller);
 
   function sync() {
     toolBtns.forEach((b) => b.classList.toggle('on', b.dataset.tool === tool));
@@ -257,13 +257,33 @@ export function mount(el, ctx) {
       if (Math.abs(x - cur.all[n - 2]) + Math.abs(y - cur.all[n - 1]) < 4) continue;
       cur.pts.push(x, y);
       cur.all.push(x, y);
-      paintTail(cur.c, cur.w, cur.all);
+      cur.pending = (cur.pending || 0) + 1;
     }
+    // рисуем один раз за кадр все новые точки
+    if (cur.pending && !cur.raf) cur.raf = requestAnimationFrame(paintPending);
   });
+  function paintPending() {
+    if (!cur) return;
+    cur.raf = 0;
+    const p = cur.all, n = p.length / 2, k = cur.pending;
+    cur.pending = 0;
+    if (!k) return;
+    g.strokeStyle = cur.c; g.lineWidth = cur.w; g.lineCap = g.lineJoin = 'round';
+    g.beginPath();
+    for (let i = n - k; i < n; i++) {
+      const j = i * 2;
+      if (i === 1) { g.moveTo(p[0], p[1]); g.lineTo((p[0] + p[2]) / 2, (p[1] + p[3]) / 2); continue; }
+      g.moveTo((p[j - 4] + p[j - 2]) / 2, (p[j - 3] + p[j - 1]) / 2);
+      g.quadraticCurveTo(p[j - 2], p[j - 1], (p[j - 2] + p[j]) / 2, (p[j - 1] + p[j + 1]) / 2);
+    }
+    g.stroke();
+  }
   const end = () => {
     if (pan) { pan = null; sync(); return; }
     if (!cur) return;
     clearInterval(timer);
+    if (cur.raf) { cancelAnimationFrame(cur.raf); cur.raf = 0; }
+    paintPending();
     const p = cur.all, n = p.length;
     if (n >= 4) { g.beginPath(); g.moveTo(n >= 6 ? (p[n - 4] + p[n - 2]) / 2 : p[0], n >= 6 ? (p[n - 3] + p[n - 1]) / 2 : p[1]); g.lineTo(p[n - 2], p[n - 1]); g.stroke(); }
     flush(true);

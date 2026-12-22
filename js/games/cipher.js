@@ -93,7 +93,7 @@ export function mount(el, ctx) {
       h('button', { class: 'tile' + (s.placed.includes(i) ? ' used' : ''), onclick: () => tapTile(i) }, c)));
     const modeBtns = h('div', { class: 'row modes' }, MODES.map((m) =>
       h('button', { class: 'small-btn' + (m.id === s.mode ? ' go' : ''), onclick: () => { sound('tap'); db.set(path, randomRound(m.id, state)); } }, `${m.icon} ${m.title}`)));
-    el.replaceChildren(
+    el.replaceChildren(...[
       h('div', { class: 'turn', style: `--c:${s.solved ? '#1b9e3e' : '#7e57c2'}` }, s.solved ? `🎉 ${s.word}!` : `${title?.icon || '🔐'} Разгадай слово`),
       puzzle(s),
       slots,
@@ -103,7 +103,7 @@ export function mount(el, ctx) {
         isHost ? h('button', { class: 'big-btn ghost', onclick: customDialog }, '✏️ Свой шифр') : null),
       modeBtns,
       isHost && !s.solved ? h('div', { class: 'riddle-answer' }, `Ответ: ${s.word}`) : null,
-    );
+    ].filter(Boolean));
   }
 
   function customDialog() {
