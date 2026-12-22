@@ -81,7 +81,7 @@ export function mount(el, ctx) {
       if (!first && lastWinner !== s.winner) {
         if (s.winner === 'draw') sound('star');
         else {
-          sound('win'); confetti();
+          if (s.winner === me) { sound('yay'); confetti(); } else sound('fail');
         }
       }
     } else {

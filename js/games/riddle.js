@@ -37,7 +37,7 @@ export function mount(el, ctx) {
       db.set(path, { ...state, solved: true });
       addStar(1);
     } else {
-      sound('wrong');
+      sound('fail');
       db.set(path, { ...state, wrong: [...(state.wrong || []), opt] });
     }
   }
@@ -105,7 +105,7 @@ export function mount(el, ctx) {
     if (!s || !s.q || !Array.isArray(s.options)) { initLater(path, (v) => v && v.q && Array.isArray(v.options), (v) => nextBuiltIn(v)); return; }
     state = s;
     render(s);
-    if (!first && s.solved && !lastSolved) { sound('win'); confetti(); }
+    if (!first && s.solved && !lastSolved) { sound('yay'); confetti(); }
     if (!first && s.n !== lastN && !s.solved) sound('pop');
     first = false;
     lastSolved = s.solved;

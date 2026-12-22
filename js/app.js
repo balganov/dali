@@ -345,6 +345,7 @@ async function startRoom(id) {
     },
   };
 
+  preloadSamples();
   db.presence(`${base}/presence/${me}`);
   // Если комнату удалят, пока мы в ней, сразу показываем, что она закрыта.
   if (auth.available && user) db.onValue(`${base}/owner`, (o) => { if (!o) location.reload(); });
@@ -365,7 +366,6 @@ async function startRoom(id) {
       showMenu(ctx, view);
       return;
     }
-    if (game.id === 'sea') preloadSamples();
     const wrap = h('div', { class: 'game game-' + game.id });
     view.append(wrap);
     try {

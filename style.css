@@ -186,14 +186,15 @@ button.avatar.me { cursor: pointer; }
 .bar-slot { flex: 1; min-width: 0; display: flex; justify-content: center; align-items: center; }
 .draw-bar { display: flex; align-items: center; gap: 10px; min-width: 0; }
 .draw-tools { display: flex; gap: 4px; align-items: center; }
-.draw-tools .tool, .draw-tools .size { width: 34px; height: 34px; font-size: 18px; border-radius: 12px; flex: none; box-shadow: 0 3px 0 #e0c060; }
-.draw-tools .sep { width: 2px; height: 26px; background: #e0c060; border-radius: 1px; margin: 0 2px; }
-.draw-tools .size span { transform: scale(.75); }
-@media (max-width: 1180px) { #bar { gap: 8px; padding: 0 10px; } #bar .icon-btn, #bar .avatar { width: 44px; height: 44px; font-size: 22px; } #bar .stars { font-size: 22px; padding: 4px 12px; } .palette { grid-template-columns: repeat(13, 15px); } .palette .swatch { width: 15px; } .draw-tools .tool, .draw-tools .size { width: 30px; height: 30px; font-size: 16px; } }
+.draw-tools .tool, .draw-tools .size { width: 42px; height: 42px; font-size: 23px; border-radius: 12px; flex: none; box-shadow: 0 3px 0 #e0c060; }
+.draw-tools .sep { width: 2px; height: 32px; background: #e0c060; border-radius: 1px; margin: 0 2px; }
+.draw-tools .size span { transform: scale(.85); }
+@media (max-width: 1180px) { #bar { gap: 8px; padding: 0 10px; } #bar .icon-btn, #bar .avatar { width: 44px; height: 44px; font-size: 22px; } #bar .stars { font-size: 22px; padding: 4px 12px; } .palette { grid-template-columns: repeat(9, 19px); grid-template-rows: repeat(3, 19px); } .palette .swatch { width: 19px; height: 19px; } .draw-tools .tool, .draw-tools .size { width: 36px; height: 36px; font-size: 20px; } }
+@media (min-width: 1181px) and (max-width: 1320px) { .draw-tools .tool, .draw-tools .size { width: 38px; height: 38px; font-size: 21px; } .palette { grid-template-columns: repeat(9, 20px); grid-template-rows: repeat(3, 20px); } .palette .swatch { width: 20px; height: 20px; } }
 .board-scroll { flex: 1; width: 100%; min-height: 0; overflow: auto; display: grid; place-items: center; background: #efe6c8; border-radius: 18px; }
 .board { background: #fff; touch-action: none; display: block; margin: auto; box-shadow: 0 4px 12px rgba(0,0,0,.15); }
-.palette { display: grid; grid-template-columns: repeat(13, 18px); grid-template-rows: repeat(2, 17px); gap: 3px; }
-.palette .swatch { width: 18px; height: 17px; border-radius: 5px; border: 2px solid #fff; box-shadow: none; }
+.palette { display: grid; grid-template-columns: repeat(9, 21px); grid-template-rows: repeat(3, 21px); gap: 3px; }
+.palette .swatch { width: 21px; height: 21px; border-radius: 5px; border: 2px solid #fff; box-shadow: none; }
 .palette .swatch.on { outline: 3px solid #e65100; outline-offset: 0; }
 .tool:disabled { opacity: .35; }
 

@@ -93,7 +93,7 @@ export function mountShow(el, ctx, cfg) {
       db.set(path, { ...state, solved: true });
       addStar(1);
     } else {
-      sound('wrong');
+      sound('fail');
       db.set(path, { ...state, wrong: [...(state.wrong || []), id] });
     }
   }
@@ -147,7 +147,7 @@ export function mountShow(el, ctx, cfg) {
       state = s;
       render(s);
       if (!first && s.round !== lastRound) sound('pop');
-      if (!first && s.solved && !lastSolved) { sound('win'); confetti(); }
+      if (!first && s.solved && !lastSolved) { sound('yay'); confetti(); }
       first = false;
       lastRound = s.round;
       lastSolved = s.solved;

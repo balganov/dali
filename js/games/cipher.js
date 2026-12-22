@@ -72,7 +72,7 @@ export function mount(el, ctx) {
         return;
       }
       db.set(path, { ...s, placed });
-      setTimeout(() => { sound('wrong'); db.set(path + '/placed', null); }, 700);
+      setTimeout(() => { sound('fail'); db.set(path + '/placed', null); }, 700);
       return;
     }
     db.set(path + '/placed', placed);
@@ -137,7 +137,7 @@ export function mount(el, ctx) {
     if (!s || !s.word || !Array.isArray(s.tiles)) { initLater(path, (v) => v && v.word && Array.isArray(v.tiles), (v) => randomRound('pic', v)); return; }
     state = s;
     render(s);
-    if (!first && s.solved && !lastSolved) { sound('win'); confetti(); }
+    if (!first && s.solved && !lastSolved) { sound('yay'); confetti(); }
     first = false;
     lastSolved = s.solved;
   });

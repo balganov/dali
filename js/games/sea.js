@@ -159,7 +159,11 @@ export function mount(el, ctx) {
       const diff = [...ms].findIndex((ch, i) => ch !== state.shots[me][i]);
       sound(after > before ? 'sink' : diff >= 0 && ms[diff] === 'x' ? 'boom' : 'splash');
     }
-    if (!first && s.winner && s.winner !== prevWinner) { sound('win'); confetti(); }
+    if (!first && s.winner && s.winner !== prevWinner) {
+      // после звука потопления
+      setTimeout(() => sound(s.winner === me ? 'yay' : 'fail'), 1500);
+      if (s.winner === me) confetti();
+    }
     prevOtherShots = os;
     prevWinner = s.winner;
     state = s;

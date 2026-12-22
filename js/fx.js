@@ -51,28 +51,35 @@ function explosion(start, dur, vol, cutoff) {
   o.stop(t + 0.5);
 }
 
-// Звуки из файлов (морской бой). Загружаются заранее; пока файл не готов, играет синтезированный взрыв.
-const SAMPLES = { boom: 'sounds/hit.mp3', sink: 'sounds/sink.mp3' };
-const buffers = {};
+// Звуки из файлов. Загружаются заранее; пока файл не готов, играет синтезированный звук.
+// yay и fail выбираются случайно из нескольких (без повтора подряд).
+const SAMPLES = {
+  boom: ['sounds/hit.mp3'],
+  sink: ['sounds/sink.mp3'],
+  yay: [1, 2, 3, 4, 5].map((i) => `sounds/win${i}.mp3`),
+  fail: [1, 2, 3, 4, 5, 6, 7].map((i) => `sounds/lose${i}.mp3`),
+};
+const buffers = {}; // url -> AudioBuffer | null (грузится)
+const lastPick = {};
 function loadSamples() {
   ctx ||= new (window.AudioContext || window.webkitAudioContext)();
-  for (const [name, url] of Object.entries(SAMPLES)) {
-    if (buffers[name] !== undefined) continue;
-    buffers[name] = null;
-    fetch(url).then((r) => r.arrayBuffer()).then((b) => ctx.decodeAudioData(b)).then((buf) => { buffers[name] = buf; })
-      .catch(() => { delete buffers[name]; });
+  for (const url of Object.values(SAMPLES).flat()) {
+    if (url in buffers) continue;
+    buffers[url] = null;
+    fetch(url).then((r) => r.arrayBuffer()).then((b) => ctx.decodeAudioData(b)).then((buf) => { buffers[url] = buf; })
+      .catch(() => { delete buffers[url]; });
   }
 }
-let current = null;
 function playSample(name) {
-  const buf = buffers[name];
-  if (!buf) return false;
-  try { current?.stop(); } catch { /* уже закончился */ }
+  const ready = SAMPLES[name].filter((u) => buffers[u]);
+  if (!ready.length) return false;
+  const choices = ready.length > 1 ? ready.filter((u) => u !== lastPick[name]) : ready;
+  const url = choices[Math.floor(Math.random() * choices.length)];
+  lastPick[name] = url;
   const src = ctx.createBufferSource();
-  src.buffer = buf;
+  src.buffer = buffers[url];
   src.connect(ctx.destination);
   src.start();
-  current = src;
   return true;
 }
 export function preloadSamples() { try { loadSamples(); } catch { /* без звука */ } }
@@ -87,6 +94,8 @@ export function sound(name) {
     if (name === 'win') [523, 659, 784, 1047].forEach((f, i) => tone(f, i * 0.12, 0.3, 'triangle'));
     if (name === 'splash') { tone(300, 0, 0.15, 'sine', 0.1); tone(200, 0.08, 0.2, 'sine', 0.08); }
     if (name in SAMPLES) loadSamples();
+    if (name === 'yay' && !playSample('yay')) [523, 659, 784, 1047].forEach((f, i) => tone(f, i * 0.12, 0.3, 'triangle'));
+    if (name === 'fail' && !playSample('fail')) { tone(220, 0, 0.18, 'sawtooth', 0.08); tone(180, 0.15, 0.25, 'sawtooth', 0.08); }
     if (name === 'boom' && !playSample('boom')) explosion(0, 0.9, 0.7, 2500);
     if (name === 'sink' && !playSample('sink')) { explosion(0, 1.4, 0.8, 3200); explosion(0.25, 1.6, 0.6, 1500); explosion(0.55, 1.8, 0.4, 900); }
     if (name === 'gem') [1200, 1600].forEach((f, i) => tone(f, i * 0.06, 0.12, 'sine', 0.1));
