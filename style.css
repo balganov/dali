@@ -322,3 +322,22 @@ button.avatar.me { cursor: pointer; }
 .en-piece { width: 120px; min-height: 100px; background: #fff; border-radius: 20px; box-shadow: 0 5px 0 #d1c4e9; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; padding: 6px; }
 .en-piece.placed { background: #ede7f6; box-shadow: 0 5px 0 #7e57c2; }
 .en-words-done { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; max-width: 900px; }
+
+/* ---------- Лабиринт вслепую ---------- */
+.game-maze { gap: 12px; --mc: min(calc((100vw - 420px) / 11), calc((100vh - 260px) / 7)); }
+.mz-wrap { display: flex; gap: 24px; align-items: center; }
+.mz-grid { display: grid; grid-template-columns: repeat(var(--w), var(--mc)); grid-template-rows: repeat(var(--h), var(--mc)); background: #fffdf3; border-radius: 12px; box-shadow: 0 6px 0 #d7c98f; padding: 6px; }
+.mz-cell { position: relative; display: grid; place-items: center; border: 4px solid transparent; box-sizing: border-box; }
+.mz-cell.wt { border-top-color: #5d4037; } .mz-cell.wr { border-right-color: #5d4037; } .mz-cell.wb { border-bottom-color: #5d4037; } .mz-cell.wl { border-left-color: #5d4037; }
+.mz-hero { font-size: calc(var(--mc) * .6); transition: transform .15s; animation: popin .2s; }
+.mz-hero.bump-up { transform: translateY(-8px); } .mz-hero.bump-down { transform: translateY(8px); } .mz-hero.bump-left { transform: translateX(-8px); } .mz-hero.bump-right { transform: translateX(8px); }
+.mz-goal { font-size: calc(var(--mc) * .62); animation: pulse 1.2s infinite; }
+.mz-start { font-size: calc(var(--mc) * .45); opacity: .6; }
+.mz-trap { font-size: calc(var(--mc) * .55); }
+.mz-trap.seen { filter: drop-shadow(0 0 6px #ff5722); }
+.mz-side { display: flex; flex-direction: column; align-items: center; gap: 14px; }
+.mz-info { font-size: 24px; font-weight: 800; text-align: center; background: #fff; padding: 8px 18px; border-radius: 20px; box-shadow: 0 4px 0 #e8dcb0; white-space: pre; }
+.mz-pad { display: grid; grid-template-columns: repeat(3, 84px); grid-template-rows: repeat(3, 84px); gap: 6px; }
+.mz-btn { font-size: 46px; border-radius: 22px; background: #fff; box-shadow: 0 6px 0 #d7c98f; }
+.mz-btn:disabled { opacity: .35; }
+.mz-up { grid-column: 2; grid-row: 1; } .mz-left { grid-column: 1; grid-row: 2; } .mz-right { grid-column: 3; grid-row: 2; } .mz-down { grid-column: 2; grid-row: 3; }

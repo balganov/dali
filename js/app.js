@@ -11,6 +11,7 @@ import * as quest from './games/quest.js';
 import * as pair from './games/pair.js';
 import * as board from './games/board.js';
 import * as english from './games/english.js';
+import * as maze from './games/maze.js';
 
 const GAMES = [
   { id: 'ttt', icon: '✖️⭕', title: 'Крестики', color: '#ff8a65', mod: ttt },
@@ -24,6 +25,7 @@ const GAMES = [
   { id: 'pair', icon: '🃏', title: 'Найди пару', color: '#5c6bc0', mod: pair },
   { id: 'board', icon: '🕵️', title: 'Детективы', color: '#43a047', mod: board },
   { id: 'english', icon: '🇬🇧', title: 'Английский', color: '#1e88e5', mod: english },
+  { id: 'maze', icon: '🧭', title: 'Лабиринт', color: '#8d6e63', mod: maze },
 ];
 export const PLAYERS = {
   host: { icon: '👨🏻', name: 'Взрослый', color: '#3d7bff' },
