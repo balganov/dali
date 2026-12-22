@@ -50,7 +50,6 @@ export const ANIMALS = [
   { id: 'sheep', name: 'Овца', img: 'img/animals/sheep.webp' },
   { id: 'skunk', name: 'Скунс', img: 'img/animals/skunk.webp' },
   { id: 'sloth', name: 'Ленивец', img: 'img/animals/sloth.webp' },
-  { id: 'snake', name: 'Удав', img: 'img/animals/snake.webp' },
   { id: 'snake-2', name: 'Змея', img: 'img/animals/snake-2.webp' },
   { id: 'squirrel', name: 'Белка', img: 'img/animals/squirrel.webp' },
   { id: 'starfish', name: 'Морская звезда', img: 'img/animals/starfish.webp' },

@@ -57,7 +57,7 @@ const SAMPLES = {
   boom: ['sounds/hit.mp3'],
   sink: ['sounds/sink.mp3'],
   yay: [1, 2, 3, 4, 5].map((i) => `sounds/win${i}.mp3`),
-  fail: [1, 2, 3, 4, 5, 6, 7].map((i) => `sounds/lose${i}.mp3`),
+  fail: [1, 2, 3, 4, 5, 6].map((i) => `sounds/lose${i}.mp3`),
 };
 const buffers = {}; // url -> AudioBuffer | null (грузится)
 const lastPick = {};
@@ -70,11 +70,20 @@ function loadSamples() {
       .catch(() => { delete buffers[url]; });
   }
 }
-function playSample(name) {
+// seed: общая для обоих строка (например, отгаданное слово) — тогда у обоих играет один и тот же звук
+function playSample(name, seed) {
   const ready = SAMPLES[name].filter((u) => buffers[u]);
   if (!ready.length) return false;
-  const choices = ready.length > 1 ? ready.filter((u) => u !== lastPick[name]) : ready;
-  const url = choices[Math.floor(Math.random() * choices.length)];
+  let url;
+  if (seed != null) {
+    let hsh = 0;
+    for (const ch of String(seed)) hsh = (hsh * 31 + ch.codePointAt(0)) >>> 0;
+    url = SAMPLES[name][hsh % SAMPLES[name].length];
+    if (!buffers[url]) url = ready[0];
+  } else {
+    const choices = ready.length > 1 ? ready.filter((u) => u !== lastPick[name]) : ready;
+    url = choices[Math.floor(Math.random() * choices.length)];
+  }
   lastPick[name] = url;
   const src = ctx.createBufferSource();
   src.buffer = buffers[url];
@@ -84,7 +93,7 @@ function playSample(name) {
 }
 export function preloadSamples() { try { loadSamples(); } catch { /* без звука */ } }
 
-export function sound(name) {
+export function sound(name, seed) {
   if (muted) return;
   try {
     if (ctx?.state === 'suspended') ctx.resume();
@@ -94,7 +103,7 @@ export function sound(name) {
     if (name === 'win') [523, 659, 784, 1047].forEach((f, i) => tone(f, i * 0.12, 0.3, 'triangle'));
     if (name === 'splash') { tone(300, 0, 0.15, 'sine', 0.1); tone(200, 0.08, 0.2, 'sine', 0.08); }
     if (name in SAMPLES) loadSamples();
-    if (name === 'yay' && !playSample('yay')) [523, 659, 784, 1047].forEach((f, i) => tone(f, i * 0.12, 0.3, 'triangle'));
+    if (name === 'yay' && !playSample('yay', seed)) [523, 659, 784, 1047].forEach((f, i) => tone(f, i * 0.12, 0.3, 'triangle'));
     if (name === 'fail' && !playSample('fail')) { tone(220, 0, 0.18, 'sawtooth', 0.08); tone(180, 0.15, 0.25, 'sawtooth', 0.08); }
     if (name === 'boom' && !playSample('boom')) explosion(0, 0.9, 0.7, 2500);
     if (name === 'sink' && !playSample('sink')) { explosion(0, 1.4, 0.8, 3200); explosion(0.25, 1.6, 0.6, 1500); explosion(0.55, 1.8, 0.4, 900); }

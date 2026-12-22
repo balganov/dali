@@ -137,7 +137,7 @@ export function mount(el, ctx) {
     if (!s || !s.word || !Array.isArray(s.tiles)) { initLater(path, (v) => v && v.word && Array.isArray(v.tiles), (v) => randomRound('pic', v)); return; }
     state = s;
     render(s);
-    if (!first && s.solved && !lastSolved) { sound('yay'); confetti(); }
+    if (!first && s.solved && !lastSolved) { sound('yay', JSON.stringify(s)); confetti(); }
     first = false;
     lastSolved = s.solved;
   });

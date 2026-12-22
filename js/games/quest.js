@@ -252,7 +252,7 @@ export function mount(el, ctx) {
       renderHeader();
       showOverlay(qs.won);
       if (qs.won && !wasWon && !firstSnap) {
-        sound('yay'); confetti();
+        sound('yay', JSON.stringify(s)); confetti();
         if (isHost) addStar(3);
       }
       wasWon = qs.won;

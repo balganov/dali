@@ -147,7 +147,7 @@ export function mountShow(el, ctx, cfg) {
       state = s;
       render(s);
       if (!first && s.round !== lastRound) sound('pop');
-      if (!first && s.solved && !lastSolved) { sound('yay'); confetti(); }
+      if (!first && s.solved && !lastSolved) { sound('yay', JSON.stringify(s)); confetti(); }
       first = false;
       lastRound = s.round;
       lastSolved = s.solved;

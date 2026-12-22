@@ -105,7 +105,7 @@ export function mount(el, ctx) {
     if (!s || !s.q || !Array.isArray(s.options)) { initLater(path, (v) => v && v.q && Array.isArray(v.options), (v) => nextBuiltIn(v)); return; }
     state = s;
     render(s);
-    if (!first && s.solved && !lastSolved) { sound('yay'); confetti(); }
+    if (!first && s.solved && !lastSolved) { sound('yay', JSON.stringify(s)); confetti(); }
     if (!first && s.n !== lastN && !s.solved) sound('pop');
     first = false;
     lastSolved = s.solved;

@@ -28,8 +28,8 @@ export function mount(el, ctx) {
 
   // ---------- панель ----------
   const toolBtn = (id, icon, title) => h('button', { class: 'tool', title, 'data-tool': id, onclick: () => { tool = id; sound('tap'); sync(); } }, icon);
-  const toolBtns = [toolBtn('pen', '✏️', 'Карандаш'), toolBtn('fill', '🪣', 'Заливка'), toolBtn('move', '✋', 'Двигать лист')];
-  const sizeBtns = SIZES.map((s) => h('button', { class: 'size', title: 'Толщина', onclick: () => { size = s; tool = 'pen'; sound('tap'); sync(); } },
+  const toolBtns = [toolBtn('pen', '✏️', 'Карандаш'), toolBtn('fill', '🪣', 'Заливка'), toolBtn('move', '✋', 'Двигать лист'), toolBtn('eraser', '🧽', 'Ластик')];
+  const sizeBtns = SIZES.map((s) => h('button', { class: 'size', title: 'Толщина', onclick: () => { size = s; if (tool !== 'eraser') tool = 'pen'; sound('tap'); sync(); } },
     h('span', { style: `width:${Math.round(s / 2.2) + 4}px;height:${Math.round(s / 2.2) + 4}px` })));
   const undoBtn = h('button', { class: 'tool', title: 'Отменить', onclick: undo }, '↩️');
   let armed = null;
@@ -56,19 +56,19 @@ export function mount(el, ctx) {
   }, '🗑️');
   const zoomOut = h('button', { class: 'tool', title: 'Уменьшить', onclick: () => setZoom(zoomIdx - 1) }, '➖');
   const zoomIn = h('button', { class: 'tool', title: 'Увеличить', onclick: () => setZoom(zoomIdx + 1) }, '➕');
-  const swatches = PALETTE.map((c) => h('button', { class: 'swatch', style: `--c:${c}`, onclick: () => { color = c; if (tool === 'move') tool = 'pen'; sound('tap'); sync(); } }));
+  const swatches = PALETTE.map((c) => h('button', { class: 'swatch', style: `--c:${c}`, onclick: () => { color = c; if (tool === 'move' || tool === 'eraser') tool = 'pen'; sound('tap'); sync(); } }));
 
   // инструменты и палитра живут в верхней жёлтой панели, весь экран под холст
   barSlot.replaceChildren(h('div', { class: 'draw-bar' },
-    h('div', { class: 'draw-tools' }, toolBtns[0], toolBtns[1], toolBtns[2], h('i', { class: 'sep' }),
+    h('div', { class: 'draw-tools' }, toolBtns[0], toolBtns[3], toolBtns[1], toolBtns[2], h('i', { class: 'sep' }),
       sizeBtns, h('i', { class: 'sep' }), undoBtn, trash, h('i', { class: 'sep' }), zoomOut, zoomIn),
     h('div', { class: 'palette' }, swatches)));
   el.append(scroller);
 
   function sync() {
     toolBtns.forEach((b) => b.classList.toggle('on', b.dataset.tool === tool));
-    sizeBtns.forEach((b, i) => b.classList.toggle('on', SIZES[i] === size && tool === 'pen'));
-    swatches.forEach((b, i) => b.classList.toggle('on', PALETTE[i] === color));
+    sizeBtns.forEach((b, i) => b.classList.toggle('on', SIZES[i] === size && (tool === 'pen' || tool === 'eraser')));
+    swatches.forEach((b, i) => b.classList.toggle('on', PALETTE[i] === color && tool !== 'eraser'));
     canvas.style.cursor = tool === 'move' ? 'grab' : tool === 'fill' ? 'cell' : 'crosshair';
     zoomOut.disabled = zoomIdx === 0;
     zoomIn.disabled = zoomIdx === ZOOMS.length - 1;
@@ -239,7 +239,7 @@ export function mount(el, ctx) {
       return;
     }
     canvas.setPointerCapture(e.pointerId);
-    cur = { c: color, w: size, pts: pos(e), all: pos(e), sent: false, sid: newSid() };
+    cur = { c: tool === 'eraser' ? '#ffffff' : color, w: tool === 'eraser' ? size * 1.5 : size, pts: pos(e), all: pos(e), sent: false, sid: newSid() };
     paintStroke({ c: cur.c, w: cur.w, pts: cur.pts });
     timer = setInterval(flush, 80);
   });
