@@ -21,9 +21,15 @@ export function mount(el, ctx) {
   const ops = new Map(); // key -> op
   let lastKey = '';
 
-  const canvas = h('canvas', { class: 'board', width: PW, height: PH });
+  // На телефоне огромный холст 6400×4000 не тянет (iPhone рисует его медленно и с задержкой),
+  // поэтому там он хранится в половинном разрешении. Координаты линий у всех одинаковые.
+  const phone = Math.min(screen.width, screen.height) <= 600 && matchMedia('(pointer: coarse)').matches;
+  const RES = phone ? 0.5 : 1;
+  const CW = Math.round(PW * RES), CH = Math.round(PH * RES);
+  const canvas = h('canvas', { class: 'board', width: CW, height: CH });
   // без willReadFrequently: холст рисуется видеокартой, линии не отстают от курсора
   const g = canvas.getContext('2d');
+  g.setTransform(RES, 0, 0, RES, 0, 0);
   const scroller = h('div', { class: 'board-scroll' }, canvas);
 
   // ---------- панель ----------
@@ -136,7 +142,9 @@ export function mount(el, ctx) {
     g.stroke();
   }
   function floodFill(x, y, hex) {
-    x = Math.round(x); y = Math.round(y);
+    // заливка работает с пикселями самого холста (на телефоне их вдвое меньше)
+    const PW = CW, PH = CH;
+    x = Math.round(x * RES); y = Math.round(y * RES);
     if (x < 0 || y < 0 || x >= PW || y >= PH) return;
     const img = g.getImageData(0, 0, PW, PH);
     const d = img.data;
@@ -190,7 +198,9 @@ export function mount(el, ctx) {
     const tmp = document.createElement('canvas');
     tmp.width = w; tmp.height = hh;
     tmp.getContext('2d').putImageData(img, -bx0, -by0, bx0, by0, w, hh);
+    g.save(); g.setTransform(1, 0, 0, 1, 0, 0);
     g.drawImage(tmp, bx0, by0);
+    g.restore();
   }
   function apply(op) {
     if (op.t === 'c') wipe();

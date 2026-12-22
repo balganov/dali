@@ -56,7 +56,7 @@ function explosion(start, dur, vol, cutoff) {
 const SAMPLES = {
   boom: ['sounds/hit.mp3'],
   sink: ['sounds/sink.mp3'],
-  yay: [1, 2, 3, 4, 5, 6, 7, 8].map((i) => `sounds/win${i}.mp3`),
+  yay: [1, 2, 3, 4, 6, 7, 8].map((i) => `sounds/win${i}.mp3`),
   fail: [1, 2, 3, 4, 5, 6].map((i) => `sounds/lose${i}.mp3`),
   applause: ['sounds/applause.mp3'],
 };
