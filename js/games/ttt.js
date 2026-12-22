@@ -73,7 +73,7 @@ export function mount(el, ctx) {
       h('span', {}, ' : '),
       h('span', { style: `color:${PLAYERS.host.color}` }, `${s.score?.host || 0} `, h('span', { class: 'mark' }, MARK.host), ` ${PLAYERS.host.icon}`),
     );
-    again.hidden = !s.winner;
+    again.hidden = !s.winner || !ctx.isHost; // новую партию начинает взрослый
     if (s.winner) {
       const txt = s.winner === 'draw' ? '🤝 Ничья!' : `${PLAYERS[s.winner].icon} Победа!`;
       turnBox.textContent = txt;

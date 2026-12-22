@@ -44,6 +44,13 @@ const CELLS = (() => {
 })();
 const ICON = { start: '🚩', finish: '🏰', task: '🎯', coin: '🪙', clue: '🔎', land: '🌱', jump: '🚀' };
 const HOUSE_PRICE = 3;
+// Герои-сыщики (картинки прислал Nursultan). Каждый игрок выбирает своего в начале дела.
+const DETECTIVES = [
+  { id: 'max', name: 'Макс', img: 'img/detectives/max.webp' },
+  { id: 'maria', name: 'Марья Ивановна', img: 'img/detectives/maria.webp' },
+  { id: 'dobrynya', name: 'Добрыня', img: 'img/detectives/dobrynya.webp' },
+];
+const det = (id) => DETECTIVES.find((d) => d.id === id);
 const SUSPECTS = 6;
 // клетка поля -> строка и столбец змейки
 const at = (i) => { const r = (i / COLS) | 0; const c = r % 2 ? COLS - 1 - (i % COLS) : i % COLS; return { r, c }; };
@@ -52,7 +59,7 @@ function fresh(prev) {
   const suspects = shuffle(ANIMALS.map((a) => a.id)).slice(0, SUSPECTS);
   return {
     round: (prev?.round || 0) + 1, kase: rnd(CASES.length), suspects, thief: rnd(SUSPECTS), out: '0'.repeat(SUSPECTS),
-    pos: { host: 0, kid: 0 }, turn: 'kid', coins: 0, houses: '', phase: 'roll', roll: 0, rolls: 0, task: -1, msg: '', stars: 0,
+    pos: { host: 0, kid: 0 }, turn: 'kid', coins: 0, houses: '', phase: 'pick', heroes: null, roll: 0, rolls: 0, task: -1, msg: '', stars: 0,
   };
 }
 const valid = (s) => s && Array.isArray(s.suspects) && s.suspects.every(animal) && s.pos && typeof s.out === 'string' && CASES[s.kase];
@@ -68,6 +75,20 @@ export function mount(el, ctx) {
   let rolling = false;
 
   const other = (w) => (w === 'kid' ? 'host' : 'kid');
+  const heroOf = (w) => det(state?.heroes?.[w]);
+  const nameOf = (w) => heroOf(w)?.name || PLAYERS[w].icon;
+  function pickHero(id) {
+    const s = state;
+    if (!s || s.phase !== 'pick') return;
+    if (s.heroes?.[other(me)] === id) { sound('wrong'); return; }
+    sound('pop');
+    db.transaction(path, (cur) => {
+      if (!cur || cur.phase !== 'pick' || cur.round !== s.round) return cur;
+      const heroes = { ...(cur.heroes || {}), [me]: id };
+      if (heroes[other(me)] === id) return cur;
+      return heroes.kid && heroes.host ? { ...cur, heroes, phase: 'roll' } : { ...cur, heroes };
+    });
+  }
   const done = (s, w) => s.pos[w] >= N - 1;
   // чей ход дальше: по очереди, но тот, кто уже в замке, пропускает
   function nextTurn(s) {
@@ -99,7 +120,7 @@ export function mount(el, ctx) {
       let msg = '';
       const n = { ...s, roll: v, rolls: (s.rolls || 0) + 1, pos: { ...s.pos, [who]: to }, task: -1, crossed: -1 };
       const cell = CELLS[to];
-      const icon = PLAYERS[who].icon;
+      const icon = nameOf(who);
       if (cell === 'jump') { to = Math.min(N - 1, to + 2); n.pos[who] = to; msg = `🚀 ${icon} пролетает ещё 2 клетки!`; }
       const c2 = CELLS[to];
       if (c2 === 'coin') { n.coins += 2; msg = `🪙 +2 монетки!`; Object.assign(n, nextTurn(n)); }
@@ -159,7 +180,10 @@ export function mount(el, ctx) {
   }
 
   // ---------- отрисовка ----------
-  function token(w) { return h('span', { class: 'bd-token', style: `--c:${PLAYERS[w].color}` }, PLAYERS[w].icon); }
+  function token(w) {
+    const d = heroOf(w);
+    return h('span', { class: 'bd-token', style: `--c:${PLAYERS[w].color}` }, d ? h('img', { src: d.img, alt: d.name, draggable: 'false' }) : PLAYERS[w].icon);
+  }
   function render() {
     const s = state;
     if (!s) return;
@@ -187,6 +211,20 @@ export function mount(el, ctx) {
     }));
     const caseBox = h('div', { class: 'bd-case' }, h('span', { class: 'bd-case-icon' }, kase.icon), h('span', {}, kase.text));
 
+    if (s.phase === 'pick') {
+      const mineId = s.heroes?.[me];
+      el.replaceChildren(
+        h('div', { class: 'turn', style: '--c:#43a047' }, mineId ? `Ждём, кого выберет ${PLAYERS[other(me)].icon}…` : '🕵️ Выбери своего сыщика'),
+        h('div', { class: 'bd-case big' }, h('span', { class: 'bd-case-icon' }, kase.icon), h('span', {}, kase.text)),
+        h('div', { class: 'bd-pick' }, DETECTIVES.map((d) => {
+          const by = ['kid', 'host'].filter((w) => s.heroes?.[w] === d.id);
+          const taken = by.includes(other(me));
+          return h('button', { class: 'bd-hero' + (by.includes(me) ? ' mine' : '') + (taken ? ' taken' : ''), onclick: () => pickHero(d.id) },
+            h('img', { src: d.img, alt: '' }), h('span', { class: 'bd-hero-name' }, d.name),
+            by.length ? h('span', { class: 'bd-hero-by' }, by.map((w) => h('span', { class: 'en-who', style: `--c:${PLAYERS[w].color}` }, PLAYERS[w].icon))) : null);
+        })));
+      return;
+    }
     let action;
     const mine = s.turn === me;
     if (s.phase === 'won') {
@@ -194,7 +232,7 @@ export function mount(el, ctx) {
       action = h('div', { class: 'bd-panel win' },
         h('div', { class: 'bd-big' }, `🎉 Раскрыли! Это ${a.name}!`),
         h('div', {}, `+${s.stars} ⭐ (за дело 3 и за домики ${s.stars - 3})`),
-        h('button', { class: 'big-btn', onclick: () => { sound('tap'); db.set(path, fresh(s)); } }, '🕵️ Новое дело'));
+        ctx.isHost ? h('button', { class: 'big-btn', onclick: () => { sound('tap'); db.set(path, fresh(s)); } }, '🕵️ Новое дело') : h('div', { class: 'bd-wait' }, 'Новое дело начнёт взрослый'));
     } else if (s.phase === 'guess') {
       action = h('div', { class: 'bd-panel' }, h('div', { class: 'bd-big' }, '🕵️ Кто виноват? Нажмите на подозреваемого'));
     } else if (moving) {
@@ -204,9 +242,9 @@ export function mount(el, ctx) {
       const doer = s.turn;
       action = h('div', { class: 'bd-panel task' },
         h('div', { class: 'bd-task-icon' }, ti),
-        h('div', { class: 'bd-big' }, `${PLAYERS[doer].icon} ${tt}`),
+        h('div', { class: 'bd-big' }, `${nameOf(doer)}: ${tt}`),
         h('div', { class: 'row' },
-          me !== doer ? h('button', { class: 'big-btn', onclick: taskDone }, '👍 Выполнено!') : h('div', { class: 'bd-wait' }, `Когда сделаешь, ${PLAYERS[other(doer)].icon} нажмёт 👍`),
+          me !== doer ? h('button', { class: 'big-btn', onclick: taskDone }, '👍 Выполнено!') : h('div', { class: 'bd-wait' }, `Когда сделаешь, ${nameOf(other(doer))} нажмёт 👍`),
           h('button', { class: 'small-btn ghost', onclick: otherTask }, '🔄 Другое')));
     } else if (s.phase === 'build') {
       action = h('div', { class: 'bd-panel' },
@@ -214,16 +252,16 @@ export function mount(el, ctx) {
         mine ? h('div', { class: 'row' },
           h('button', { class: 'big-btn', onclick: () => build(true) }, '🏠 Строим!'),
           h('button', { class: 'big-btn ghost', onclick: () => build(false) }, '➡️ Дальше'))
-          : h('div', { class: 'bd-wait' }, `Решает ${PLAYERS[s.turn].icon}`));
+          : h('div', { class: 'bd-wait' }, `Решает ${nameOf(s.turn)}`));
     } else {
       action = h('div', { class: 'bd-panel' },
         s.msg ? h('div', { class: 'bd-msg' }, s.msg, s.crossed >= 0 ? h('img', { class: 'bd-msg-img', src: animal(s.suspects[s.crossed]).img, alt: '' }) : null) : null,
         mine ? h('button', { class: 'dice-btn', onclick: roll }, h('span', { class: 'dice' }, '🎲'), h('span', {}, 'Бросить'))
-          : h('div', { class: 'bd-wait' }, `Бросает ${PLAYERS[s.turn].icon}`));
+          : h('div', { class: 'bd-wait' }, `Бросает ${nameOf(s.turn)}`));
     }
     const status = h('div', { class: 'bd-status' },
       h('span', {}, `🪙 ${s.coins}`), h('span', {}, `🏠 ${houses.length}`), h('span', {}, `🔎 ${[...s.out].filter((x) => x === '1').length}/${SUSPECTS - 1}`),
-      h('button', { class: 'small-btn ghost', title: 'Новое дело', onclick: () => { sound('tap'); db.set(path, fresh(s)); } }, '🔄'));
+      ctx.isHost ? h('button', { class: 'small-btn ghost', title: 'Новое дело', onclick: () => { sound('tap'); db.set(path, fresh(s)); } }, '🔄') : null);
     el.replaceChildren(
       h('div', { class: 'bd-top' }, caseBox, status),
       boardEl,

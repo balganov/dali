@@ -167,7 +167,7 @@ export function mount(el, ctx) {
   }
   function header(s, lvl) {
     return h('div', { class: 'en-head' },
-      h('button', { class: 'small-btn ghost', title: 'Карта уровней', onclick: () => { sound('tap'); db.set(path, mapState(s)); } }, '🗺️'),
+      ctx.isHost ? h('button', { class: 'small-btn ghost', title: 'Карта уровней', onclick: () => { sound('tap'); db.set(path, mapState(s)); } }, '🗺️') : null,
       h('span', { class: 'en-title' }, `${lvl.topic.icon} ${lvl.topic.title} ${lvl.n}`),
       h('span', { class: 'en-progress' }, s.tasks.map((_, k) => h('i', { class: k < s.i ? 'ok' : k === s.i ? 'now' : '' }))));
   }

@@ -1,5 +1,5 @@
 // «Найди пару»: общая игра на память. Карточки лежат рубашкой вверх, игроки по очереди
-// открывают по две. Нашёл пару — ходишь ещё раз, не нашёл — ход переходит. Проиграть нельзя:
+// открывают по две. Ходят строго по очереди. Проиграть нельзя:
 // вы одна команда, и в конце видно, за сколько ходов справились вместе.
 import { HEROES } from '../heroes.js';
 import { ANIMALS } from '../animals.js';
@@ -11,17 +11,18 @@ const DECKS = {
 };
 const ALL = [...DECKS.hero.list, ...DECKS.animal.list];
 const byId = (id) => ALL.find((c) => c.id === id);
-const PAIRS = 18; // одно поле: 36 карточек, 6 × 6
+const SIZES = [6, 10, 18]; // поля на 12, 20 и 36 карточек
+const COLS = { 6: 4, 10: 5, 18: 6 };
 
-function fresh(deck = 'animal', pairs = PAIRS, prev) {
+function fresh(deck = 'animal', pairs = 6, prev) {
   const picks = shuffle([...DECKS[deck].list]).slice(0, pairs).map((c) => c.id);
   const cards = shuffle([...picks, ...picks]);
   return { deck, pairs, cards, done: '0'.repeat(cards.length), flip: '', turn: prev?.turn === 'kid' ? 'host' : 'kid', moves: 0, won: false, round: (prev?.round || 0) + 1 };
 }
-const valid = (s) => s && s.pairs === PAIRS && Array.isArray(s.cards) && s.cards.every(byId) && typeof s.done === 'string' && s.done.length === s.cards.length;
+const valid = (s) => s && SIZES.includes(s.pairs) && Array.isArray(s.cards) && s.cards.every(byId) && typeof s.done === 'string' && s.done.length === s.cards.length;
 
 export function mount(el, ctx) {
-  const { initLater, db, base, me, h, PLAYERS, sound, confetti, addStar, onAvatars } = ctx;
+  const { initLater, db, base, me, h, PLAYERS, sound, confetti, addStar, onAvatars, isHost } = ctx;
   // картинки загружаем заранее, чтобы открытая карточка не была пустой
   const cache = ALL.map((c) => { const im = new Image(); im.src = c.img; return im; });
   const path = base + '/hero/pair'; // новые игры хранятся в разделе hero, правила базы менять не нужно
@@ -45,8 +46,9 @@ export function mount(el, ctx) {
       const done = s.done.split('');
       done[a] = done[i] = '1';
       const won = !done.includes('0');
-      db.update(path, { flip: '', done: done.join(''), moves, won });
-      if (won) addStar(3);
+      // ходим строго по очереди, даже если пара найдена
+      db.update(path, { flip: '', done: done.join(''), moves, won, turn: s.turn === 'kid' ? 'host' : 'kid' });
+      if (won) addStar(s.pairs >= 18 ? 3 : 2);
     } else {
       // не пара: показываем обе карточки чуть больше секунды, потом ход переходит
       const flip = `${a},${i}`;
@@ -66,7 +68,7 @@ export function mount(el, ctx) {
       ? h('div', { class: 'turn', style: '--c:#1b9e3e' }, `🎉 Все пары найдены за ${s.moves} ходов!`)
       : h('div', { class: 'turn' + (mine ? ' pulse' : ''), style: `--c:${PLAYERS[s.turn].color}` },
         mine ? '👆 Твой ход: открой две карточки' : `${PLAYERS[s.turn].icon} ищет пару…`);
-    const cols = 6;
+    const cols = COLS[s.pairs] || 6;
     const grid = h('div', { class: 'pair-grid', style: `--cols:${cols};--rows:${Math.ceil(s.cards.length / cols)}` },
       s.cards.map((id, i) => {
         const open = s.done[i] === '1' || f.includes(i);
@@ -76,9 +78,11 @@ export function mount(el, ctx) {
           open ? h('img', { src: card.img, alt: '', draggable: 'false' }) : h('span', { class: 'pair-back' }, '❓'));
       }));
     const info = h('div', { class: 'pair-info' }, `✅ ${found} из ${s.pairs}   👣 ${s.moves || 0}`);
-    const opts = h('div', { class: 'row modes' },
-      Object.entries(DECKS).map(([k, d]) => h('button', { class: 'small-btn' + (k === s.deck ? ' go' : ''), onclick: () => { sound('tap'); db.set(path, fresh(k, PAIRS, s)); } }, d.icon)),
-      h('button', { class: 'small-btn', onclick: () => { sound('tap'); db.set(path, fresh(s.deck, PAIRS, s)); } }, '🔄 Заново'));
+    // колоду, размер поля и «Заново» выбирает взрослый
+    const opts = !isHost ? null : h('div', { class: 'row modes' },
+      Object.entries(DECKS).map(([k, d]) => h('button', { class: 'small-btn' + (k === s.deck ? ' go' : ''), title: k === 'hero' ? 'Герои' : 'Животные', onclick: () => { sound('tap'); db.set(path, fresh(k, s.pairs, s)); } }, d.icon)),
+      SIZES.map((n) => h('button', { class: 'small-btn' + (n === s.pairs ? ' go' : ''), onclick: () => { sound('tap'); db.set(path, fresh(s.deck, n, s)); } }, `${n * 2} 🃏`)),
+      h('button', { class: 'small-btn', onclick: () => { sound('tap'); db.set(path, fresh(s.deck, s.pairs, s)); } }, '🔄 Заново'));
     el.replaceChildren(header, grid, h('div', { class: 'pair-foot' }, info, opts));
   }
 

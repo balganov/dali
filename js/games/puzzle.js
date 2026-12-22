@@ -96,11 +96,13 @@ export function mount(el, ctx) {
     const title = s.won
       ? h('div', { class: 'turn', style: '--c:#1b9e3e' }, `🎉 Собрали! Это ${pic.name}! +${s.n - 1} ⭐`)
       : h('div', { class: 'turn', style: '--c:#00897b' }, `🧩 Собираем вместе! Осталось ${left}`);
-    const opts = h('div', { class: 'row modes' },
+    const hintBtn = h('button', { class: 'small-btn' + (hint ? ' go' : ''), title: 'Подсказка на поле', onclick: () => { hint = !hint; render(); } }, '👁️');
+    // картинку, размер и «заново» выбирает взрослый; подсказку каждый включает себе сам
+    const opts = !ctx.isHost ? h('div', { class: 'row modes' }, hintBtn) : h('div', { class: 'row modes' },
       h('button', { class: 'small-btn' + (s.kind === 'a' ? ' go' : ''), onclick: () => { sound('tap'); db.set(path, fresh(s.n, s, 'a')); } }, '🦁'),
       h('button', { class: 'small-btn' + (s.kind === 'h' ? ' go' : ''), onclick: () => { sound('tap'); db.set(path, fresh(s.n, s, 'h')); } }, '🦸'),
       SIZES.map((n) => h('button', { class: 'small-btn' + (n === s.n ? ' go' : ''), onclick: () => { sound('tap'); db.set(path, fresh(n, s)); } }, `${n * n} 🧩`)),
-      h('button', { class: 'small-btn' + (hint ? ' go' : ''), title: 'Подсказка на поле', onclick: () => { hint = !hint; render(); } }, '👁️'),
+      hintBtn,
       h('button', { class: 'small-btn', onclick: () => { sound('tap'); db.set(path, fresh(s.n, s)); } }, s.won ? '➡️ Новая картинка' : '🔄'));
     el.replaceChildren(title, h('div', { class: 'pz-wrap' }, board, s.won ? h('div', { class: 'pz-done-img', style: `background-image:url(${pic.img}),${BG};background-blend-mode:multiply` }) : tray), opts);
   }

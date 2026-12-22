@@ -133,7 +133,7 @@ export function mount(el, ctx) {
       ));
       const score = h('div', { class: 'score' }, `${PLAYERS.kid.icon} ${s.score?.kid || 0} : ${s.score?.host || 0} ${PLAYERS.host.icon}`);
       parts.push(score);
-      if (s.phase === 'over') parts.push(h('div', { class: 'row' }, h('button', { class: 'big-btn', onclick: () => { sound('tap'); db.set(path, fresh(s)); } }, '🔄 Новая игра')));
+      if (s.phase === 'over' && ctx.isHost) parts.push(h('div', { class: 'row' }, h('button', { class: 'big-btn', onclick: () => { sound('tap'); db.set(path, fresh(s)); } }, '🔄 Новая игра')));
     }
     el.replaceChildren(...parts);
   }
