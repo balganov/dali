@@ -2,7 +2,7 @@
 // справились оба. Ребёнку почти не нужно читать: картинки и озвучка, слова читает взрослый.
 // Ошибка ничего не отнимает: задание просто ещё раз встретится в конце уровня.
 import { TOPICS } from '../english.js';
-import { isMuted } from '../fx.js';
+import { isMuted, playUrl } from '../fx.js';
 
 const shuffle = (a) => { for (let i = a.length - 1; i > 0; i--) { const j = (Math.random() * (i + 1)) | 0; [a[i], a[j]] = [a[j], a[i]]; } return a; };
 const LEVELS = TOPICS.flatMap((t) => [
@@ -13,28 +13,31 @@ const levelById = (id) => LEVELS.find((l) => l.id === id);
 const wordOf = (lvl, en) => lvl.topic.words.find((w) => w.en === en);
 
 // ---------- озвучка (только в этой игре) ----------
+// Слова и фразы записаны заранее нейросетевым голосом (sounds/en/*.mp3, tools/tts.py): звучат одинаково
+// на обоих компьютерах и не обрезаются. Если файла нет, говорит голос браузера.
+const slug = (t) => t.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+const audioUrl = (t) => `sounds/en/${slug(t)}.mp3`;
 let voice = null;
-// Самый живой из доступных голосов: «естественные» голоса Edge и Windows (Natural/Online),
-// потом голос Google, потом системные. Роботизированные голоса (David, Zira и т.п.) — в последнюю очередь.
-const VOICE_RANK = [/natural/i, /online/i, /Google US English/i, /Samantha|Ava|Allison|Susan|Joelle/i, /Google UK English Female/i, /Google/i];
 function pickVoice() {
   const vs = (window.speechSynthesis?.getVoices() || []).filter((v) => /^en[-_]/i.test(v.lang));
-  const score = (v) => { const i = VOICE_RANK.findIndex((re) => re.test(v.name)); return (i < 0 ? 99 : i) * 2 + (/en[-_]US/i.test(v.lang) ? 0 : 1); };
-  voice = vs.sort((a, b) => score(a) - score(b))[0] || null;
+  voice = vs.find((v) => v.localService && /en[-_]US/i.test(v.lang)) || vs.find((v) => v.localService) || vs[0] || null;
 }
 if (window.speechSynthesis) { pickVoice(); speechSynthesis.addEventListener?.('voiceschanged', pickVoice); }
-function say(text) {
-  if (isMuted() || !window.speechSynthesis) return;
+function browserSay(text) {
+  if (!window.speechSynthesis) return;
   try {
-    // cancel() прямо перед speak() обрезает начало или конец слова в Chrome, поэтому только если что-то звучит
     if (speechSynthesis.speaking || speechSynthesis.pending) speechSynthesis.cancel();
-    // точка в конце помогает голосу договорить короткое слово до конца
-    const u = new SpeechSynthesisUtterance(/[.!?]$/.test(text) ? text : text + '.');
-    u.lang = voice?.lang || 'en-US'; u.rate = 0.85; u.pitch = 1.05;
+    const u = new SpeechSynthesisUtterance(text + '.');
+    u.lang = voice?.lang || 'en-US';
     if (voice) u.voice = voice;
     speechSynthesis.speak(u);
   } catch { /* без озвучки */ }
 }
+async function say(text) {
+  if (isMuted()) return;
+  if (!(await playUrl(audioUrl(text)))) browserSay(text);
+}
+const preload = (texts) => texts.forEach((t) => playUrl(audioUrl(t), { load: true }));
 
 // ---------- уровень ----------
 function others(lvl, w, n = 3) {
@@ -241,8 +244,14 @@ export function mount(el, ctx) {
   }
 
   let last = { key: null, matched: null, phase: null, flop: 0 };
+  let preloaded = null;
   const unsub = db.onValue(path, (s) => {
     if (!valid(s)) { initLater(path, valid, (v) => mapState(v)); return; }
+    if (s.phase === 'play' && s.round !== preloaded) {
+      preloaded = s.round;
+      const t = levelById(s.level).topic;
+      preload(t.words.flatMap((w) => { const ps = t.phrase(w); return [w.en, ps.map((p) => p[0]).join(' '), ...ps.map((p) => p[0])]; }));
+    }
     const key = `${s.round}:${s.i}`;
     if (!first) {
       if (s.phase === 'done' && last.phase === 'play') {

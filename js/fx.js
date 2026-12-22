@@ -91,6 +91,27 @@ function playSample(name, seed) {
   src.start();
   return true;
 }
+// Проиграть звуковой файл (например, озвучку слова). Возвращает false, если файл не загрузился.
+let voiceSrc = null;
+export async function playUrl(url, { load = false } = {}) {
+  try {
+    ctx ||= new (window.AudioContext || window.webkitAudioContext)();
+    if (!(url in buffers) || buffers[url] === null) {
+      buffers[url] = buffers[url] || null;
+      const buf = await fetch(url).then((r) => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); }).then((b) => ctx.decodeAudioData(b));
+      buffers[url] = buf;
+    }
+    if (load || muted) return true;
+    if (ctx.state === 'suspended') await ctx.resume();
+    try { voiceSrc?.stop(); } catch { /* уже закончился */ }
+    const src = ctx.createBufferSource();
+    src.buffer = buffers[url];
+    src.connect(ctx.destination);
+    src.start();
+    voiceSrc = src;
+    return true;
+  } catch { delete buffers[url]; return false; }
+}
 export function preloadSamples() { try { loadSamples(); } catch { /* без звука */ } }
 
 export function sound(name, seed) {
