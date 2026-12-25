@@ -128,7 +128,7 @@ export function mount(el, ctx) {
   const unsub = db.onValue(path, (s) => {
     if (!valid(s)) { initLater(path, valid, (v) => fresh(SIZES.includes(v?.n) ? v.n : 3, v)); return; }
     if (!first && s.round === lastRound) {
-      if (s.won && !wasWon) { sound('yay', JSON.stringify(s.pic + s.round)); confetti(); if (me === 'host') addStar(s.n - 1); }
+      if (s.won && !wasWon) { sound('yay', JSON.stringify(s.pic + s.round)); confetti(); if (me === 'host') addStar(s.n - 1, s.n === 4 ? 'pz16' : s.n === 5 ? 'pz25' : null); }
       else if (s.placed !== lastPlaced) sound('pop');
     }
     if (s.round !== lastRound) selected = null;

@@ -49,7 +49,7 @@ export function mount(el, ctx) {
       const won = !done.includes('0');
       // ходим строго по очереди, даже если пара найдена
       db.update(path, { flip: '', done: done.join(''), moves, won, turn: s.turn === 'kid' ? 'host' : 'kid' });
-      if (won) addStar(s.pairs >= 18 ? 3 : 2);
+      if (won) addStar(s.pairs >= 18 ? 3 : 2, s.pairs >= 18 ? 'pair36' : null);
     } else {
       // не пара: показываем обе карточки чуть больше секунды, потом ход переходит
       const flip = `${a},${i}`;

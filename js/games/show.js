@@ -97,7 +97,7 @@ export function mountShow(el, ctx, cfg) {
     if (!state || state.solved || state.failed || state.wrong?.includes(id)) return;
     if (id === state.card) {
       db.set(path, { ...state, solved: true });
-      addStar(1);
+      addStar(1, cfg.key === 'h' ? 'hero' : 'animal');
     } else {
       sound('fail');
       const wrong = [...(state.wrong || []), id];

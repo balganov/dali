@@ -355,7 +355,7 @@ async function startRoom(id) {
     // игра перерисовывается, когда кто-то сменил значок
     onAvatars: (fn) => { window.addEventListener('dali-avatars', fn); return () => window.removeEventListener('dali-avatars', fn); }, // игра может положить сюда свои инструменты
     // победа: звёзды (×10) и сундук, см. rewards.js
-    addStar: (n = 1) => grant(n),
+    addStar: (n = 1, tag) => (ctx.adultHere?.() === false ? null : grant(n, tag)),
     // Начальное состояние игры создаёт взрослый. Ребёнок делает это сам, только если
     // через 1,5 секунды состояния всё ещё нет (взрослый не в сети). Транзакция не затрёт чужое.
     initLater: (path, valid, make) => {
@@ -418,8 +418,27 @@ function buildBar(ctx, id) {
   const exitBtn = isHost ? h('button', { class: 'icon-btn', title: 'Мои комнаты', onclick: () => { location.href = location.pathname; } }, '🚪') : null;
   bar.replaceChildren(homeBtn, h('div', { class: 'players' }, avatars), stars, ctx.barSlot, ...[photoBtn, shareBtn, muteBtn, exitBtn].filter(Boolean));
 
+  // Ребёнок играет только вместе со взрослым: если взрослого нет в комнате, игры закрыты.
+  // Короткие пропадания (свернул браузер, телефон заснул на звонке) не мешают: ждём 3 минуты.
+  const GRACE = 3 * 60000;
+  let hostHere = false, hostLeftAt = 0, waitTimer = 0;
+  const waitEl = h('div', { class: 'wait-adult', hidden: true },
+    h('div', { class: 'wait-box' }, h('div', { class: 'wait-icon' }, '⏳'), h('div', { class: 'wait-text' }, 'Ждём взрослого…'),
+      h('div', { class: 'wait-sub' }, 'Играть можно, когда вы оба в комнате')));
+  if (!isHost) document.body.append(waitEl);
+  const refreshWait = () => {
+    clearTimeout(waitTimer);
+    const ok = ctx.adultHere();
+    waitEl.hidden = ok;
+    if (ok && !hostHere) waitTimer = setTimeout(refreshWait, Math.max(500, GRACE - (Date.now() - hostLeftAt) + 200));
+  };
+  ctx.adultHere = () => isHost || hostHere || (hostLeftAt > 0 && Date.now() - hostLeftAt < GRACE);
   db.onValue(base + '/presence', (p) => {
     for (const el of bar.querySelectorAll('.avatar')) el.classList.toggle('online', !!p?.[el.dataset.p]);
+    const now = !!p?.host;
+    if (hostHere && !now) hostLeftAt = Date.now();
+    hostHere = now;
+    refreshWait();
   });
   // значок: свой из двух бесплатных или купленный в магазине; иначе — значок по умолчанию
   const DEFAULT_ICON = { host: AVATARS.host[0], kid: AVATARS.kid[0] };

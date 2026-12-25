@@ -182,7 +182,7 @@ export function mount(el, ctx) {
     if (i === s.thief) {
       const stars = 3 + housesOf(s).length;
       db.update(path, { phase: 'won', stars, msg: '' });
-      addStar(stars);
+      addStar(stars, 'board');
     } else {
       sound('fail');
       const out = s.out.split(''); out[i] = '1';

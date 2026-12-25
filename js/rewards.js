@@ -99,31 +99,42 @@ export function initRewards(ctx) {
 
 // ---------- выдача ----------
 // n — «размер» победы, как раньше в addStar: 1 короткая игра, 2 обычная, 3+ длинная.
-export async function grant(n = 1) {
+// Стикер выпадает за каждую N-ю победу в длинной игре (tag — какая игра).
+const EVERY = { quest: 5, board: 7, pz16: 5, pz25: 3, pair36: 2, hero: 10, animal: 10 };
+// фиолетовый сундук — когда алмазов много
+const BIG = 40;
+
+export async function grant(n = 1, tag) {
   if (!C) return;
   const { db, base } = C;
-  let amount = n * 10 + rnd(n * 5 + 1);
-  // первая победа за день — сундук дня
+  // количество всегда делится на 5
+  let amount = n * 10 + 5 * rnd(n + 1);
+  // первая победа за день — сундук дня (+20)
   let daily = false;
   if (rw.daily !== today()) {
     const r = await db.transaction(P() + '/daily', (cur) => (cur === today() ? undefined : today()));
     daily = !!r?.committed;
   }
-  if (n <= 1 && !daily) {
-    // короткая игра: звёзды сразу, без сундука
+  if (daily) amount += 20;
+  // счётчик побед этой игры: каждая N-я — со стикером
+  let sticker = null;
+  if (tag && EVERY[tag]) {
+    let cnt = 0;
+    await db.transaction(`${P()}/cnt/${tag}`, (v) => { cnt = (v || 0) + 1; return cnt; });
+    if (cnt % EVERY[tag] === 0) {
+      const photos = (await photoList(C)).map((p) => p.key);
+      if (photos.length) {
+        const fresh = photos.filter((k) => !rw.album?.[k]);
+        sticker = fresh.length && Math.random() < 0.7 ? fresh[rnd(fresh.length)] : photos[rnd(photos.length)];
+      }
+    }
+  }
+  if (n <= 1 && !daily && !sticker) {
+    // короткая игра: алмазы сразу, без сундука
     await db.transaction(base + '/stars', (v) => Math.min(99999, (v || 0) + amount));
     return;
   }
-  const big = n >= 3;
-  if (daily) amount += 20;
-  const photos = (await photoList(C)).map((p) => p.key);
-  let sticker = null;
-  // стикер — только за длинную или сложную игру; сначала выпадают те, которых ещё нет
-  if (photos.length && big) {
-    const fresh = photos.filter((k) => !rw.album?.[k]);
-    sticker = fresh.length && Math.random() < 0.7 ? fresh[rnd(fresh.length)] : photos[rnd(photos.length)];
-  }
-  await db.push(P() + '/chests', { n, stars: amount, sticker, big, daily, t: Date.now() });
+  await db.push(P() + '/chests', { n, stars: amount, sticker, big: amount >= BIG, daily, t: Date.now() });
 }
 
 // ---------- сундук на экране ----------
@@ -151,39 +162,43 @@ async function claim(key, chest) {
 async function showChest(key, chest) {
   const { h } = C;
   showing = key;
-  const need = chest.big || chest.daily ? 5 : 3;
+  const color = chest.big ? 'purple' : 'brown';
+  const need = chest.big ? 5 : 3;
   let taps = 0;
   const wasCount = chest.sticker ? (rw.album?.[chest.sticker] || 0) : 0;
-  const title = chest.daily ? '🌞 Сундук дня!' : chest.big ? '💎 Большой сундук!' : '🎁 Сундук!';
-  const box = h('button', { class: 'chest' + (chest.big ? ' big' : '') + (chest.daily ? ' daily' : '') }, '🎁');
-  const hint = h('div', { class: 'chest-hint' }, 'Нажми на сундук!');
-  const body = h('div', { class: 'chest-body' }, h('div', { class: 'chest-title' }, title), box, hint);
+  const img = h('img', { src: `img/chest/${color}-closed.webp`, alt: '', draggable: 'false' });
+  const box = h('button', { class: 'chest ' + color }, img);
+  const hint = h('div', { class: 'chest-hint' }, '👆');
+  const body = h('div', { class: 'chest-body' }, box, hint);
   const wrap = h('div', { class: 'chest-show' }, body);
+  new Image().src = `img/chest/${color}-open.webp`;
   document.body.append(wrap);
   const close = () => { wrap.remove(); showing = null; markSeen(key); setTimeout(queueChests, 300); };
   box.addEventListener('click', async () => {
+    if (taps >= need) return;
     taps++;
     if (taps < need) {
       sound('pop'); buzz(40);
       box.classList.remove('hit'); void box.offsetWidth; box.classList.add('hit');
       box.style.setProperty('--k', taps / need);
-      hint.textContent = need - taps === 1 ? 'Ещё разок!' : `Ещё ${need - taps}!`;
       return;
     }
-    // открылся
+    // открылся: сундук с алмазами, количество алмазов и стикер, если выпал
     claim(key, chest);
     buzz(600);
     sound('yay', 'chest-' + key);
     confetti(3500);
+    img.src = `img/chest/${color}-open.webp`;
+    box.classList.add('opened');
+    hint.remove();
     const list = chest.sticker ? await photoList(C) : [];
     const ph = list.find((p) => p.key === chest.sticker);
     const count = wasCount + 1;
-    body.replaceChildren(...[
-      h('div', { class: 'chest-title' }, '🎉 Ура!'),
+    body.append(...[
       h('div', { class: 'chest-stars' }, `+${chest.stars} 💎`),
       ph ? h('div', { class: 'chest-sticker' }, h('img', { src: ph.img, alt: '' }),
         h('span', { class: 'chest-badge' + (count === 1 ? ' new' : '') }, count === 1 ? 'Новый стикер!' : `Стикер ×${count}`)) : null,
-      h('button', { class: 'big-btn', onclick: close }, '👍 Забрать')].filter(Boolean)); // без пустых мест (иначе на экране «null»)
+      h('button', { class: 'big-btn', onclick: close }, '👍 Забрать')].filter(Boolean));
   });
 }
 

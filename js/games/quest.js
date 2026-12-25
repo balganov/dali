@@ -269,7 +269,7 @@ export function mount(el, ctx) {
       if (qs.won && !wasWon && !firstSnap) {
         if (s.level === LEVELS.length - 1) celebrate(ctx, 'quest-' + JSON.stringify(s)); // последний уровень — праздник с фото
         else { sound('yay', JSON.stringify(s)); confetti(); }
-        if (isHost) addStar(3);
+        if (isHost) addStar(3, 'quest');
       }
       wasWon = qs.won;
       firstSnap = false;

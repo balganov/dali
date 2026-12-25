@@ -640,3 +640,26 @@ button.stars { position: relative; cursor: pointer; font: inherit; font-weight: 
 .tries-left { font-size: 24px; font-weight: 900; color: #e65100; background: #fff3e0; padding: 6px 18px; border-radius: 20px; animation: pulse 1s infinite; }
 .riddle-opt.reveal, .hero-btn.reveal { outline: 6px dashed #ffb300; animation: pulse 1s infinite; }
 @media (max-width: 700px), (max-height: 500px) and (orientation: landscape) { .tries-left { font-size: 17px; padding: 4px 12px; } }
+
+/* сундук-картинка (его рисунки): коричневый и фиолетовый */
+.chest { font-size: 0; width: calc(min(300px, 60vw) * (1 + var(--k) * .35)); }
+.chest img { width: 100%; display: block; pointer-events: none; }
+.chest.opened { animation: chest-open .6s cubic-bezier(.2,1.6,.4,1); width: min(340px, 64vw); }
+.chest.purple { filter: drop-shadow(0 0 calc(20px + var(--k) * 30px) rgba(190,110,255,.9)); }
+.chest.brown { filter: drop-shadow(0 0 calc(14px + var(--k) * 26px) rgba(255,210,80,.9)); }
+.chest-hint { font-size: 54px; background: none; padding: 0; animation: tap-hint 1s ease-in-out infinite; }
+@keyframes chest-open { 0% { transform: scale(.8); } 60% { transform: scale(1.15); } }
+@keyframes tap-hint { 50% { transform: translateY(-12px); } }
+@media (max-width: 700px), (max-height: 500px) and (orientation: landscape) {
+  .chest, .chest.big, .chest.daily { font-size: 0; }
+  .chest-hint { font-size: 40px; }
+}
+
+/* ребёнок ждёт взрослого */
+.wait-adult { position: fixed; left: 0; right: 0; bottom: 0; top: var(--bar); z-index: 17; display: grid; place-items: center; background: rgba(255,248,225,.97); }
+.wait-adult[hidden] { display: none; }
+.wait-box { text-align: center; display: flex; flex-direction: column; align-items: center; gap: 10px; }
+.wait-icon { font-size: 110px; animation: float 3s ease-in-out infinite; }
+.wait-text { font-size: 40px; font-weight: 900; }
+.wait-sub { font-size: 20px; color: #7a6a3a; }
+.chest.big, .chest.daily { font-size: 0; }
