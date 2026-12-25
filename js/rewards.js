@@ -143,7 +143,8 @@ function queueChests() {
   if (showing) return;
   const s = seen();
   const next = Object.entries(rw.chests || {})
-    .filter(([k, c]) => !s.includes(k) && Date.now() - (c.t || 0) < 30 * 60000)
+    // только неоткрытые и свежие: открытый (здесь или у второго игрока) больше не показываем
+    .filter(([k, c]) => !s.includes(k) && !c.opened && Date.now() - (c.t || 0) < 10 * 60000)
     .sort(([a], [b]) => (a < b ? -1 : 1))[0];
   if (!next) return;
   // если на экране праздник с фото — сундук подождёт
@@ -184,6 +185,7 @@ async function showChest(key, chest) {
       return;
     }
     // открылся: сундук с алмазами, количество алмазов и стикер, если выпал
+    markSeen(key); // уже видели — при новом входе в комнату не покажем
     claim(key, chest);
     buzz(600);
     sound('yay', 'chest-' + key);
