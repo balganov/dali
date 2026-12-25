@@ -10,18 +10,39 @@ import { photoList } from './photos.js';
 
 export const SHOP = [
   // значки для аватарки (покупка открывает значок обоим)
-  { id: 'i-dino', kind: 'icon', icon: '🦖', name: 'Динозавр', price: 80 },
+  { id: 'i-cat', kind: 'icon', icon: '🐱', name: 'Котик', price: 60 },
+  { id: 'i-dog', kind: 'icon', icon: '🐶', name: 'Щенок', price: 60 },
+  { id: 'i-panda', kind: 'icon', icon: '🐼', name: 'Панда', price: 70 },
+  { id: 'i-lion', kind: 'icon', icon: '🦁', name: 'Лев', price: 80 },
   { id: 'i-frog', kind: 'icon', icon: '🐸', name: 'Лягушонок', price: 80 },
+  { id: 'i-dino', kind: 'icon', icon: '🦖', name: 'Динозавр', price: 100 },
   { id: 'i-fox', kind: 'icon', icon: '🦊', name: 'Лис', price: 100 },
   { id: 'i-tiger', kind: 'icon', icon: '🐯', name: 'Тигр', price: 100 },
   { id: 'i-octo', kind: 'icon', icon: '🐙', name: 'Осьминог', price: 120 },
   { id: 'i-unicorn', kind: 'icon', icon: '🦄', name: 'Единорог', price: 150 },
+  { id: 'i-hero', kind: 'icon', icon: '🦸', name: 'Супергерой', price: 150 },
+  { id: 'i-heroine', kind: 'icon', icon: '🦸‍♀️', name: 'Супергероиня', price: 150 },
+  { id: 'i-strong', kind: 'icon', icon: '🏋️‍♂️', name: 'Силач', price: 200 },
+  { id: 'i-villain', kind: 'icon', icon: '🦹', name: 'Суперзлодей', price: 200 },
   { id: 'i-robot', kind: 'icon', icon: '🤖', name: 'Робот', price: 150 },
   { id: 'i-alien', kind: 'icon', icon: '👽', name: 'Инопланетянин', price: 180 },
+  { id: 'i-fairy', kind: 'icon', icon: '🧚', name: 'Фея', price: 180 },
+  { id: 'i-genie', kind: 'icon', icon: '🧞', name: 'Джинн', price: 220 },
+  { id: 'i-vampire', kind: 'icon', icon: '🧛', name: 'Вампир', price: 220 },
   { id: 'i-dragon', kind: 'icon', icon: '🐉', name: 'Дракон', price: 250 },
   { id: 'i-ninja', kind: 'icon', icon: '🥷', name: 'Ниндзя', price: 250 },
   { id: 'i-wizard', kind: 'icon', icon: '🧙', name: 'Волшебник', price: 300 },
   { id: 'i-king', kind: 'icon', icon: '🤴', name: 'Принц', price: 400 },
+  // профессии
+  { id: 'i-astro', kind: 'icon', icon: '👨‍🚀', name: 'Космонавт', price: 200 },
+  { id: 'i-fire', kind: 'icon', icon: '👨‍🚒', name: 'Пожарный', price: 150 },
+  { id: 'i-police', kind: 'icon', icon: '👮', name: 'Полицейский', price: 150 },
+  { id: 'i-doctor', kind: 'icon', icon: '👨‍⚕️', name: 'Врач', price: 150 },
+  { id: 'i-cook', kind: 'icon', icon: '👨‍🍳', name: 'Повар', price: 120 },
+  { id: 'i-pilot', kind: 'icon', icon: '👨‍✈️', name: 'Пилот', price: 180 },
+  { id: 'i-builder', kind: 'icon', icon: '👷', name: 'Строитель', price: 120 },
+  { id: 'i-scientist', kind: 'icon', icon: '🧑‍🔬', name: 'Учёный', price: 180 },
+  { id: 'i-detective', kind: 'icon', icon: '🕵️', name: 'Сыщик', price: 200 },
   // рамки вокруг аватарки (у каждого своя)
   { id: 'f-ice', kind: 'frame', name: 'Ледяная', price: 200 },
   { id: 'f-fire', kind: 'frame', name: 'Огненная', price: 250 },
@@ -38,6 +59,10 @@ export const SHOP = [
 ];
 const item = (id) => SHOP.find((x) => x.id === id);
 export const shopIcons = () => SHOP.filter((x) => x.kind === 'icon').map((x) => x.icon);
+// значок из магазина можно носить, только если он куплен
+export const ownedIcon = (icon) => SHOP.some((x) => x.kind === 'icon' && x.icon === icon && rw.owned?.[x.id]);
+// вибрация на телефоне (Android; iPhone вибрацию из браузера не поддерживает)
+const buzz = (p) => { try { navigator.vibrate?.(p); } catch { /* нет вибрации */ } };
 
 const rnd = (n) => (Math.random() * n) | 0;
 const today = () => { const d = new Date(); return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`; };
@@ -139,7 +164,7 @@ async function showChest(key, chest) {
   box.addEventListener('click', async () => {
     taps++;
     if (taps < need) {
-      sound('pop');
+      sound('pop'); buzz(40);
       box.classList.remove('hit'); void box.offsetWidth; box.classList.add('hit');
       box.style.setProperty('--k', taps / need);
       hint.textContent = need - taps === 1 ? 'Ещё разок!' : `Ещё ${need - taps}!`;
@@ -147,6 +172,7 @@ async function showChest(key, chest) {
     }
     // открылся
     claim(key, chest);
+    buzz(600);
     sound('yay', 'chest-' + key);
     confetti(3500);
     const list = chest.sticker ? await photoList(C) : [];
@@ -168,7 +194,9 @@ export function openRewards(tab = 'shop') {
   const box = h('div', { class: 'modal-box rw-box' });
   const modal = h('div', { class: 'modal', onclick: (e) => { if (e.target === modal) closeM(); } }, box);
   const off = onRewards(() => render());
-  const closeM = () => { off(); modal.remove(); };
+  const onAv = () => render();
+  window.addEventListener('dali-avatars', onAv);
+  const closeM = () => { off(); window.removeEventListener('dali-avatars', onAv); modal.remove(); };
   document.body.append(modal);
 
   async function buy(it) {
@@ -180,10 +208,11 @@ export function openRewards(tab = 'shop') {
     wear(it);
   }
   function wear(it) {
-    if (it.kind === 'icon') db.set(`${C.base}/avatars/${me}`, it.icon);
+    if (it.kind === 'icon') { C.PLAYERS[me].icon = it.icon; db.set(`${C.base}/avatars/${me}`, it.icon); }
     if (it.kind === 'frame') db.set(`${P()}/equip/${me}/frame`, rw.equip?.[me]?.frame === it.id ? null : it.id);
     if (it.kind === 'bar') db.set(`${P()}/equip/bar`, rw.equip?.bar === it.id ? null : it.id);
     sound('pop');
+    render(); // «Надето» видно сразу, не дожидаясь ответа базы
   }
   const preview = (it) => it.kind === 'icon' ? h('span', { class: 'rw-icon' }, it.icon)
     : it.kind === 'frame' ? h('span', { class: 'avatar rw-frame-prev', 'data-frame': it.id, style: `--c:${C.PLAYERS[me].color}` }, h('span', { class: 'face' }, C.PLAYERS[me].icon))

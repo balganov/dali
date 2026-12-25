@@ -14,7 +14,7 @@ import * as english from './games/english.js';
 import * as maze from './games/maze.js';
 import * as puzzle from './games/puzzle.js';
 import { photoDialog } from './photos.js';
-import { initRewards, grant, openRewards, shopIcons, onRewards, rewardsState, goalItem, SHOP } from './rewards.js';
+import { initRewards, grant, openRewards, ownedIcon, onRewards, rewardsState, goalItem, SHOP } from './rewards.js';
 
 const GAMES = [
   { id: 'ttt', icon: '✖️⭕', title: 'Крестики', color: '#ff8a65', mod: ttt },
@@ -33,7 +33,7 @@ const GAMES = [
 ];
 export const PLAYERS = {
   host: { icon: '👨🏻', name: 'Взрослый', color: '#3d7bff' },
-  kid: { icon: '🦸', name: 'Ребёнок', color: '#ff5a5f' },
+  kid: { icon: '👦🏻', name: 'Ребёнок', color: '#ff5a5f' },
 };
 
 const $ = (sel, el = document) => el.querySelector(sel);
@@ -58,8 +58,9 @@ const myRooms = () => store.get('dali.rooms');
 const joinedRooms = () => store.get('dali.joined');
 const roomLink = (id) => location.origin + location.pathname + '?r=' + id;
 const AVATARS = {
-  host: ['👨🏻', '👨', '👨🏽', '🧔🏻', '🧔', '👱‍♂️', '👩🏻', '👩', '👵', '👴'],
-  kid: ['🦸', '🦸‍♂️', '👦', '👦🏻', '🧒', '👧', '🐱', '🐶', '🦁', '🐼'],
+  // по умолчанию по два значка: брюнеты со светлой кожей; остальные покупаются в магазине
+  host: ['👨🏻', '👩🏻'],
+  kid: ['👦🏻', '👧🏻'],
 };
 const newRoomId = () =>
   Array.from(crypto.getRandomValues(new Uint8Array(12)), (b) => 'abcdefghijkmnpqrstuvwxyz23456789'[b % 32]).join('');
@@ -422,12 +423,25 @@ function buildBar(ctx, id) {
   db.onValue(base + '/presence', (p) => {
     for (const el of bar.querySelectorAll('.avatar')) el.classList.toggle('online', !!p?.[el.dataset.p]);
   });
-  db.onValue(base + '/avatars', (a) => {
+  // значок: свой из двух бесплатных или купленный в магазине; иначе — значок по умолчанию
+  const DEFAULT_ICON = { host: AVATARS.host[0], kid: AVATARS.kid[0] };
+  let lastAv = null;
+  const showAvatars = () => {
     for (const key of Object.keys(PLAYERS)) {
-      if (a?.[key] && (AVATARS[key].includes(a[key]) || shopIcons().includes(a[key]))) PLAYERS[key].icon = a[key];
+      const v = lastAv?.[key];
+      PLAYERS[key].icon = v && (AVATARS[key].includes(v) || ownedIcon(v)) ? v : DEFAULT_ICON[key];
       const face = bar.querySelector(`.avatar[data-p="${key}"] .face`);
       if (face) face.textContent = PLAYERS[key].icon;
     }
+  };
+  onRewards(() => {
+    const before = PLAYERS.host.icon + PLAYERS.kid.icon;
+    showAvatars();
+    if (PLAYERS.host.icon + PLAYERS.kid.icon !== before) window.dispatchEvent(new Event('dali-avatars'));
+  });
+  db.onValue(base + '/avatars', (a) => {
+    lastAv = a;
+    showAvatars();
     window.dispatchEvent(new Event('dali-avatars')); // игры перерисуются с новыми значками
   });
   // скины из магазина: рамки аватарок, цвет панели, полоска «копим на…»
