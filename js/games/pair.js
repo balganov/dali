@@ -98,7 +98,7 @@ export function mount(el, ctx) {
   let lastFlip = '';
   let lastPairs = 0;
   const unsub = db.onValue(path, (s) => {
-    if (!valid(s)) { initLater(path, valid, () => fresh()); return; }
+    if (!valid(s)) { initLater(path, valid, (v) => fresh(DECKS[v?.deck] ? v.deck : 'animal', SIZES.includes(v?.pairs) ? v.pairs : 6, v)); return; }
     if (!first) {
       const f = flips(s);
       const pairsNow = s.done.split('').filter((x) => x === '1').length;

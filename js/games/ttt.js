@@ -58,7 +58,7 @@ export function mount(el, ctx) {
   }
 
   const unsub = db.onValue(path, (s) => {
-    if (!s || !['host', 'kid'].includes(s.turn)) { initLater(path, (v) => v && ['host', 'kid'].includes(v.turn), () => fresh()); return; }
+    if (!s || !['host', 'kid'].includes(s.turn)) { initLater(path, (v) => v && ['host', 'kid'].includes(v.turn), (v) => fresh('kid', v?.score || undefined)); return; } // счёт сохраняется
     state = s;
     cells.forEach((c, i) => {
       const v = s.board[i];

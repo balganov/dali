@@ -295,7 +295,7 @@ export function mount(el, ctx) {
 
   let wasWon = false;
   const unsub = db.onValue(path, (s) => {
-    if (!valid(s)) { initLater(path, valid, () => fresh()); return; }
+    if (!valid(s)) { initLater(path, valid, (v) => fresh(v)); return; } // номер дела сохраняется
     if (s.round !== state?.round) { shown.host = s.pos.host; shown.kid = s.pos.kid; }
     if (!first && s.phase === 'won' && !wasWon) { sound('yay', JSON.stringify(s)); confetti(); }
     wasWon = s.phase === 'won';

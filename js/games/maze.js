@@ -133,7 +133,7 @@ export function mount(el, ctx) {
   window.addEventListener('keydown', kd);
   let last = { pos: null, falls: 0, won: false, round: null };
   const unsub = db.onValue(path, (s) => {
-    if (!valid(s)) { initLater(path, valid, () => generate(0)); return; }
+    if (!valid(s)) { initLater(path, valid, (v) => generate(Number.isInteger(v?.level) ? v.level : 0, v)); return; } // уровень сохраняется
     if (!first && s.round === last.round) {
       if ((s.falls || 0) > last.falls) sound('fail', `maze-f-${s.round}-${s.falls}`); // у обоих один и тот же звук
       else if (s.won && !last.won) { sound('yay', `maze-w-${s.round}`); confetti(); }

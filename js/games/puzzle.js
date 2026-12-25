@@ -126,7 +126,7 @@ export function mount(el, ctx) {
 
   let wasWon = false, lastPlaced = null, lastRound = null;
   const unsub = db.onValue(path, (s) => {
-    if (!valid(s)) { initLater(path, valid, () => fresh()); return; }
+    if (!valid(s)) { initLater(path, valid, (v) => fresh(SIZES.includes(v?.n) ? v.n : 3, v)); return; }
     if (!first && s.round === lastRound) {
       if (s.won && !wasWon) { sound('yay', JSON.stringify(s.pic + s.round)); confetti(); if (me === 'host') addStar(s.n - 1); }
       else if (s.placed !== lastPlaced) sound('pop');
