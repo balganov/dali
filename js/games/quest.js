@@ -97,7 +97,7 @@ export function mount(el, ctx) {
     overlay.replaceChildren(
       h('div', { class: 'quest-win' },
         h('div', { class: 'big' }, next != null ? '🎉' : '🏆'),
-        h('div', {}, next != null ? 'Уровень пройден! +3 ⭐' : 'Все уровни пройдены! +3 ⭐'),
+        h('div', {}, next != null ? 'Уровень пройден! 🎁' : 'Все уровни пройдены! 🎁'),
         ...(next != null ? [h('button', { class: 'big-btn', onclick: () => goLevel(next) }, '➡️ Дальше')] : []),
       ));
   }

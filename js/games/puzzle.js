@@ -111,7 +111,7 @@ export function mount(el, ctx) {
         h('div', { class: 'pz-piece' + (selected === i ? ' sel' : ''), style: pieceStyle(s, i), onpointerdown: (e) => onPieceDown(e, i) })));
     const left = s.placed.split('').filter((x) => x === '0').length;
     const title = s.won
-      ? h('div', { class: 'turn', style: '--c:#1b9e3e' }, `🎉 Собрали! Это ${pic.name}! +${s.n - 1} ⭐`)
+      ? h('div', { class: 'turn', style: '--c:#1b9e3e' }, `🎉 Собрали! Это ${pic.name}! 🎁`)
       : h('div', { class: 'turn', style: '--c:#00897b' }, `🧩 Собираем вместе! Осталось ${left}`);
     const hintBtn = h('button', { class: 'small-btn' + (hint ? ' go' : ''), title: 'Подсказка на поле', onclick: () => { hint = !hint; render(); } }, '👁️');
     // картинку, размер и «заново» выбирает взрослый; подсказку каждый включает себе сам

@@ -251,7 +251,7 @@ export function mount(el, ctx) {
     const idx = LEVELS.indexOf(lvl);
     const next = LEVELS[idx + 1];
     el.replaceChildren(
-      h('div', { class: 'turn', style: '--c:#1b9e3e' }, '🎉 Уровень пройден! +2 ⭐'),
+      h('div', { class: 'turn', style: '--c:#1b9e3e' }, '🎉 Уровень пройден! 🎁'),
       h('div', { class: 'en-words-done' }, lvl.words.map((w) => h('button', { class: 'en-card mini', onclick: () => say(w.en) }, pic(w), h('span', { class: 'en-word small' }, w.en)))),
       h('div', { class: 'row' },
         next ? h('button', { class: 'big-btn', onclick: () => { sound('tap'); db.set(path, startLevel(next.id, s)); } }, `➡️ ${next.topic.icon} ${next.topic.title} ${next.n}`) : null,

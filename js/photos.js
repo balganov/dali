@@ -14,6 +14,8 @@ async function load(db, base, fresh = false) {
   cache = { base, list };
   return list;
 }
+// список фото (для стикеров)
+export async function photoList(ctx, fresh = false) { try { return await load(ctx.db, ctx.base, fresh); } catch { return cache?.list || []; } }
 // игры вызывают при открытии, чтобы фото успели загрузиться к концу игры
 export function warmPhotos(ctx) { load(ctx.db, ctx.base).catch(() => {}); }
 

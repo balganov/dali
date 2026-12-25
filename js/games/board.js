@@ -242,7 +242,7 @@ export function mount(el, ctx) {
       const a = animal(s.suspects[s.thief]);
       action = h('div', { class: 'bd-panel win' },
         h('div', { class: 'bd-big' }, `🎉 Раскрыли! Это ${a.name}!`),
-        h('div', {}, `+${s.stars} ⭐ (за дело 3 и за домики ${s.stars - 3})`),
+        h('div', {}, s.stars > 3 ? `🎁 Сундук! Домики сделали его больше: ${s.stars - 3} 🏠` : '🎁 Сундук!'),
         ctx.isHost ? h('button', { class: 'big-btn', onclick: () => { sound('tap'); db.set(path, fresh(s)); } }, '🕵️ Новое дело') : h('div', { class: 'bd-wait' }, 'Новое дело начнёт взрослый'));
     } else if (s.phase === 'guess') {
       action = h('div', { class: 'bd-panel' }, h('div', { class: 'bd-big' }, '🕵️ Кто виноват? Нажмите на подозреваемого'));

@@ -120,7 +120,13 @@ function makeLocal() {
     },
     async push(path, value) { fresh(); const k = newKey(); setAt(tree, path + '/' + k, value); commit(); return k; },
     async remove(path) { fresh(); setAt(tree, path, null); commit(); },
-    async transaction(path, fn) { fresh(); setAt(tree, path, fn(getAt(tree, path))); commit(); },
+    async transaction(path, fn) {
+      fresh();
+      const v = fn(getAt(tree, path));
+      if (v === undefined) return { committed: false, snapshot: { val: () => getAt(tree, path) } }; // как в Firebase: undefined = отмена
+      setAt(tree, path, v); commit();
+      return { committed: true, snapshot: { val: () => v } };
+    },
   };
 }
 

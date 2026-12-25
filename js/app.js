@@ -14,6 +14,7 @@ import * as english from './games/english.js';
 import * as maze from './games/maze.js';
 import * as puzzle from './games/puzzle.js';
 import { photoDialog } from './photos.js';
+import { initRewards, grant, openRewards, shopIcons, onRewards, rewardsState, goalItem, SHOP } from './rewards.js';
 
 const GAMES = [
   { id: 'ttt', icon: '✖️⭕', title: 'Крестики', color: '#ff8a65', mod: ttt },
@@ -352,7 +353,8 @@ async function startRoom(id) {
     barSlot: h('div', { class: 'bar-slot' }),
     // игра перерисовывается, когда кто-то сменил значок
     onAvatars: (fn) => { window.addEventListener('dali-avatars', fn); return () => window.removeEventListener('dali-avatars', fn); }, // игра может положить сюда свои инструменты
-    addStar: (n = 1) => db.transaction(base + '/stars', (v) => (v || 0) + n),
+    // победа: звёзды (×10) и сундук, см. rewards.js
+    addStar: (n = 1) => grant(n),
     // Начальное состояние игры создаёт взрослый. Ребёнок делает это сам, только если
     // через 1,5 секунды состояния всё ещё нет (взрослый не в сети). Транзакция не затрёт чужое.
     initLater: (path, valid, make) => {
@@ -362,6 +364,7 @@ async function startRoom(id) {
   };
 
   preloadSamples();
+  initRewards(ctx);
   db.presence(`${base}/presence/${me}`);
   // Если комнату удалят, пока мы в ней, сразу показываем, что она закрыта.
   if (auth.available && user) db.onValue(`${base}/owner`, (o) => { if (!o) location.reload(); });
@@ -406,7 +409,9 @@ function buildBar(ctx, id) {
       h('span', { class: 'face' }, p.icon), h('span', { class: 'dot' })),
   );
   const starNum = h('span', { class: 'num' }, '0');
-  const stars = h('div', { class: 'stars', title: 'Наши звёзды' }, '⭐', starNum);
+  const goalTrack = h('i');
+  const goalEl = h('span', { class: 'stars-goal', hidden: true }, goalTrack);
+  const stars = h('button', { class: 'stars', title: 'Наши звёзды: магазин и альбом', onclick: () => { sound('tap'); openRewards(); } }, '⭐', starNum, h('span', { class: 'stars-shop' }, '🛍️'), goalEl);
   const muteBtn = h('button', { class: 'icon-btn', title: 'Звук', onclick: () => { muteBtn.textContent = toggleMute() ? '🔇' : '🔊'; } }, isMuted() ? '🔇' : '🔊');
   const homeBtn = h('button', { class: 'icon-btn', title: 'Все игры', onclick: () => { sound('tap'); db.set(base + '/game', null); } }, '🏠');
   const photoBtn = isHost ? h('button', { class: 'icon-btn', title: 'Наши фото', onclick: () => photoDialog(ctx) }, '📷') : null;
@@ -419,12 +424,27 @@ function buildBar(ctx, id) {
   });
   db.onValue(base + '/avatars', (a) => {
     for (const key of Object.keys(PLAYERS)) {
-      if (a?.[key] && AVATARS[key].includes(a[key])) PLAYERS[key].icon = a[key];
+      if (a?.[key] && (AVATARS[key].includes(a[key]) || shopIcons().includes(a[key]))) PLAYERS[key].icon = a[key];
       const face = bar.querySelector(`.avatar[data-p="${key}"] .face`);
       if (face) face.textContent = PLAYERS[key].icon;
     }
     window.dispatchEvent(new Event('dali-avatars')); // игры перерисуются с новыми значками
   });
+  // скины из магазина: рамки аватарок, цвет панели, полоска «копим на…»
+  const applySkins = () => {
+    const { rw, stars: n } = rewardsState();
+    for (const key of Object.keys(PLAYERS)) {
+      const el = bar.querySelector(`.avatar[data-p="${key}"]`);
+      const f = rw.equip?.[key]?.frame;
+      if (el) { if (f && rw.owned?.[f]) el.dataset.frame = f; else delete el.dataset.frame; }
+    }
+    const t = rw.equip?.bar;
+    if (t && rw.owned?.[t]) bar.dataset.theme = t; else delete bar.dataset.theme;
+    const g = goalItem();
+    goalEl.hidden = !g || !!rw.owned?.[g.id];
+    if (g) goalTrack.style.width = Math.min(100, (n / g.price) * 100) + '%';
+  };
+  onRewards(applySkins);
   let lastStars = null;
   db.onValue(base + '/stars', (v) => {
     v = v || 0;
@@ -444,7 +464,7 @@ function pickAvatar(ctx) {
   const modal = h('div', { class: 'modal', onclick: (e) => e.target === modal && close() },
     h('div', { class: 'modal-box' },
       h('h2', {}, 'Выбери значок'),
-      h('div', { class: 'emoji-pick big' }, AVATARS[ctx.me].map((a) => h('button', {
+      h('div', { class: 'emoji-pick big' }, [...AVATARS[ctx.me], ...SHOP.filter((x) => x.kind === 'icon' && rewardsState().rw.owned?.[x.id]).map((x) => x.icon)].map((a) => h('button', {
         class: a === PLAYERS[ctx.me].icon ? 'on' : null,
         onclick: () => { ctx.db.set(`${ctx.base}/avatars/${ctx.me}`, a); sound('pop'); close(); },
       }, a)))));
