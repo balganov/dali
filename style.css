@@ -245,12 +245,15 @@ button.avatar.me { cursor: pointer; }
 @keyframes flipin { from { transform: rotateY(90deg); } to { transform: rotateY(0); } }
 
 /* ---------- Сказочные детективы ---------- */
-.game-board { gap: 10px; --cell: min(calc((100vw - 80px) / 8), calc((100vh - 440px) / 4)); }
+.game-board { gap: 10px; --cell: min(calc((100vw - 480px) / 8), calc((100vh - 255px) / 5.8)); }
+.bd-main { display: flex; gap: 20px; align-items: center; justify-content: center; }
+.bd-main .bd-bottom { flex-direction: column; width: 340px; flex: none; }
+.bd-main .bd-panel { min-width: 0; width: 100%; }
 .bd-top { display: flex; gap: 14px; align-items: center; justify-content: center; flex-wrap: wrap; }
 .bd-case { display: flex; align-items: center; gap: 10px; font-size: 24px; font-weight: 800; background: #fff; padding: 6px 18px; border-radius: 30px; box-shadow: 0 4px 0 #e8dcb0; }
 .bd-case-icon { font-size: 34px; }
 .bd-status { display: flex; gap: 14px; align-items: center; font-size: 24px; font-weight: 800; background: #fff; padding: 6px 14px; border-radius: 30px; box-shadow: 0 4px 0 #e8dcb0; }
-.bd-board { display: grid; grid-template-columns: repeat(var(--cols), var(--cell)); grid-template-rows: repeat(var(--rows), var(--cell)); gap: 6px; padding: 10px; background: #a5d6a7; border-radius: 26px; box-shadow: 0 6px 0 #7cb342; }
+.bd-board { display: grid; grid-template-columns: repeat(var(--cols), var(--cell)); grid-template-rows: repeat(3, var(--cell) calc(var(--cell) * .6)) var(--cell); gap: 6px; padding: 10px; background: #a5d6a7; border-radius: 26px; box-shadow: 0 6px 0 #7cb342; }
 .bd-cell { position: relative; border-radius: 16px; background: #fff; display: grid; place-items: center; box-shadow: 0 3px 0 rgba(0,0,0,.12); }
 .bd-cell .bd-icon { font-size: calc(var(--cell) * .42); opacity: .9; }
 .bd-task { background: #ffe0b2; } .bd-coin { background: #fff59d; } .bd-clue { background: #b3e5fc; } .bd-land { background: #dcedc8; } .bd-jump { background: #e1bee7; }
@@ -455,7 +458,9 @@ button.avatar.me { cursor: pointer; }
   .pz-tray { width: min(calc(100vw - 20px), 520px); max-height: 30vh; grid-template-columns: repeat(calc(var(--n) + 2), 1fr); gap: 6px; }
 
   /* Детективы: поле крупнее, подозреваемые мельче */
-  .game-board { --cell: min(calc((100vw - 76px) / 8), calc((100vh - 330px) / 4)); gap: 6px; }
+  .game-board { --cell: min(calc((100vw - 76px) / 8), calc((100vh - 330px) / 5.8)); gap: 6px; }
+  .bd-main { flex-direction: column; gap: 8px; }
+  .bd-main .bd-bottom { width: 100%; }
   .bd-board { gap: 3px; padding: 5px; border-radius: 16px; }
   .bd-cell { border-radius: 9px; }
   .bd-top { gap: 6px; }
@@ -497,8 +502,8 @@ button.avatar.me { cursor: pointer; }
   .riddle-text { font-size: 20px; padding: 14px 16px; }
 
   /* Квест */
-  .levels { flex-wrap: wrap; justify-content: center; gap: 5px; }
-  .lvl { width: 34px; height: 34px; font-size: 16px; }
+  .levels { flex-wrap: nowrap; justify-content: center; gap: 4px; }
+  .lvl { width: min(34px, calc((100vw - 56px) / 10)); height: min(34px, calc((100vw - 56px) / 10)); font-size: 14px; padding: 0; flex: none; }
   .quest-head { gap: 8px; }
   .quest-head .who { font-size: 17px; }
   .pad { width: 74px; height: 64px; font-size: 32px; border-radius: 18px; }
@@ -540,7 +545,9 @@ button.avatar.me { cursor: pointer; }
   .pz-wrap { flex-direction: row; }
   .pz-tray { width: 44vw; max-height: calc(100vh - 150px); }
   .pair-grid { width: min(100%, calc((100vh - 170px) * var(--cols) / var(--rows))); }
-  .game-board { --cell: min(calc((100vw - 76px) / 8), calc((100vh - 200px) / 4)); }
+  .game-board { --cell: min(calc((100vw - 380px) / 8), calc((100vh - 150px) / 5.8)); }
+  .bd-main { flex-direction: row; }
+  .bd-main .bd-bottom { width: 300px; }
   .en-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .en-pic { width: min(90px, 22vh); height: min(90px, 22vh); }
   .en-map { grid-template-columns: repeat(4, minmax(0, 1fr)); }

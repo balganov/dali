@@ -35,11 +35,22 @@ const TASKS = [
   ['🐒', 'Покажи обезьянку'], ['🦉', 'Поухай, как сова'],
 ];
 
-// Поле: 32 клетки змейкой, 8 столбцов × 4 ряда.
-const COLS = 8, ROWS = 4, N = COLS * ROWS;
+// Поле: 35 клеток змейкой. 4 ряда по 8 клеток, между рядами пустая полоса,
+// через которую дорожка переходит одной клеткой на краю — ряды не слипаются.
+const COLS = 8, LANES = 4, ROWS = LANES * 2 - 1;
+const PATH = (() => {
+  const out = [];
+  for (let l = 0; l < LANES; l++) {
+    const r = l * 2;
+    for (let k = 0; k < COLS; k++) out.push({ r, c: l % 2 ? COLS - 1 - k : k });
+    if (l < LANES - 1) out.push({ r: r + 1, c: l % 2 ? 0 : COLS - 1 });
+  }
+  return out;
+})();
+const N = PATH.length;
 const CELLS = (() => {
   const pattern = ['task', 'coin', 'clue', 'land', 'task', 'coin', 'land', 'clue', 'task', 'jump', 'land', 'coin', 'clue', 'task', 'land',
-    'coin', 'task', 'clue', 'land', 'jump', 'task', 'coin', 'clue', 'land', 'task', 'coin', 'land', 'clue', 'task', 'coin'];
+    'coin', 'task', 'clue', 'land', 'jump', 'task', 'coin', 'clue', 'land', 'task', 'coin', 'land', 'clue', 'task', 'coin', 'land', 'task', 'clue'];
   return ['start', ...pattern, 'finish'];
 })();
 const ICON = { start: '🚩', finish: '🏰', task: '🎯', coin: '🪙', clue: '🔎', land: '🌱', jump: '🚀' };
@@ -53,7 +64,7 @@ const DETECTIVES = [
 const det = (id) => DETECTIVES.find((d) => d.id === id);
 const SUSPECTS = 6;
 // клетка поля -> строка и столбец змейки
-const at = (i) => { const r = (i / COLS) | 0; const c = r % 2 ? COLS - 1 - (i % COLS) : i % COLS; return { r, c }; };
+const at = (i) => PATH[i];
 
 function fresh(prev) {
   const suspects = shuffle(ANIMALS.map((a) => a.id)).slice(0, SUSPECTS);
@@ -262,10 +273,10 @@ export function mount(el, ctx) {
     const status = h('div', { class: 'bd-status' },
       h('span', {}, `🪙 ${s.coins}`), h('span', {}, `🏠 ${houses.length}`), h('span', {}, `🔎 ${[...s.out].filter((x) => x === '1').length}/${SUSPECTS - 1}`),
       ctx.isHost ? h('button', { class: 'small-btn ghost', title: 'Новое дело', onclick: () => { sound('tap'); db.set(path, fresh(s)); } }, '🔄') : null);
+    // на компьютере подозреваемые и кубик справа от поля, на телефоне под ним
     el.replaceChildren(
       h('div', { class: 'bd-top' }, caseBox, status),
-      boardEl,
-      h('div', { class: 'bd-bottom' }, suspects, action));
+      h('div', { class: 'bd-main' }, boardEl, h('div', { class: 'bd-bottom' }, suspects, action)));
   }
 
   // фишки идут по одной клетке, чтобы было видно, как они ходят
