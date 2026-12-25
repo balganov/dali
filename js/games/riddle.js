@@ -29,16 +29,22 @@ export function mount(el, ctx) {
   let state = null;
   let first = true;
   let lastSolved = false;
+  let lastFailed = false;
   let lastN = null;
 
+  // Две попытки. После второй ошибки показываем ответ и через пару секунд — следующая загадка.
+  const TRIES = 2;
   function pick(opt) {
-    if (!state || state.solved || state.wrong?.includes(opt)) return;
+    if (!state || state.solved || state.failed || state.wrong?.includes(opt)) return;
     if (opt === state.a) {
       db.set(path, { ...state, solved: true });
       addStar(1);
     } else {
       sound('fail');
-      db.set(path, { ...state, wrong: [...(state.wrong || []), opt] });
+      const wrong = [...(state.wrong || []), opt];
+      const failed = wrong.length >= TRIES;
+      db.set(path, { ...state, wrong, failed });
+      if (failed) { const n = state.n; setTimeout(() => { if (state?.n === n) db.set(path, nextBuiltIn(state)); }, 3000); }
     }
   }
 
@@ -49,15 +55,18 @@ export function mount(el, ctx) {
       parts.push(h('div', { class: 'riddle-text' }, s.q));
       parts.push(h('div', { class: 'riddle-answer' }, `Ответ: ${s.a} ${s.name}`));
     } else {
-      parts.push(h('div', { class: 'turn', style: `--c:${PLAYERS.kid.color}` }, s.solved ? '🎉 Правильно!' : '👂 Слушай и выбирай'));
+      parts.push(h('div', { class: 'turn', style: `--c:${PLAYERS.kid.color}` }, s.solved ? '🎉 Правильно!' : s.failed ? '🙈 Не угадали' : '👂 Слушай и выбирай'));
     }
+    if (!s.solved && !s.failed && s.wrong?.length === 1) parts.push(h('div', { class: 'tries-left' }, '☝️ Осталась одна попытка!'));
     parts.push(h('div', { class: 'riddle-grid' + (isHost ? ' small' : '') }, s.options.map((o) => {
       const cls = ['riddle-opt'];
       if (s.wrong?.includes(o)) cls.push('wrong');
       if (s.solved && o === s.a) cls.push('right');
+      if (s.failed && o === s.a) cls.push('reveal');
       return h('button', { class: cls.join(' '), onclick: () => pick(o) }, o);
     })));
     if (s.solved) parts.push(h('div', { class: 'result ok' }, `${s.a} ${s.name}`));
+    if (s.failed) parts.push(h('div', { class: 'result' }, `Это был ответ: ${s.a} ${s.name}. Сейчас будет следующая загадка…`));
     if (isHost) {
       parts.push(h('div', { class: 'row' },
         h('button', { class: 'big-btn', onclick: () => { sound('tap'); db.set(path, nextBuiltIn(state)); } }, '➡️ Следующая'),
@@ -106,9 +115,11 @@ export function mount(el, ctx) {
     state = s;
     render(s);
     if (!first && s.solved && !lastSolved) { sound('yay', JSON.stringify(s)); confetti(); }
+    if (!first && s.failed && !lastFailed) sound('fail', 'r-f' + s.n);
     if (!first && s.n !== lastN && !s.solved) sound('pop');
     first = false;
     lastSolved = s.solved;
+    lastFailed = !!s.failed;
     lastN = s.n;
   });
   return unsub;

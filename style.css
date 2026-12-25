@@ -635,3 +635,8 @@ button.stars { position: relative; cursor: pointer; font: inherit; font-weight: 
   .rw-album { grid-template-columns: repeat(auto-fill, minmax(100px, 1fr)); }
   .rw-icon { font-size: 40px; }
 }
+
+/* две попытки в угадайках */
+.tries-left { font-size: 24px; font-weight: 900; color: #e65100; background: #fff3e0; padding: 6px 18px; border-radius: 20px; animation: pulse 1s infinite; }
+.riddle-opt.reveal, .hero-btn.reveal { outline: 6px dashed #ffb300; animation: pulse 1s infinite; }
+@media (max-width: 700px), (max-height: 500px) and (orientation: landscape) { .tries-left { font-size: 17px; padding: 4px 12px; } }

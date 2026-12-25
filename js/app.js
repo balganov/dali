@@ -14,7 +14,7 @@ import * as english from './games/english.js';
 import * as maze from './games/maze.js';
 import * as puzzle from './games/puzzle.js';
 import { photoDialog } from './photos.js';
-import { initRewards, grant, openRewards, ownedIcon, onRewards, rewardsState, goalItem, SHOP } from './rewards.js';
+import { initRewards, grant, openRewards, ownedIcon, onRewards, rewardsState, SHOP } from './rewards.js';
 
 const GAMES = [
   { id: 'ttt', icon: '✖️⭕', title: 'Крестики', color: '#ff8a65', mod: ttt },
@@ -410,9 +410,7 @@ function buildBar(ctx, id) {
       h('span', { class: 'face' }, p.icon), h('span', { class: 'dot' })),
   );
   const starNum = h('span', { class: 'num' }, '0');
-  const goalTrack = h('i');
-  const goalEl = h('span', { class: 'stars-goal', hidden: true }, goalTrack);
-  const stars = h('button', { class: 'stars', title: 'Наши звёзды: магазин и альбом', onclick: () => { sound('tap'); openRewards(); } }, '⭐', starNum, h('span', { class: 'stars-shop' }, '🛍️'), goalEl);
+  const stars = h('button', { class: 'stars', title: 'Наши алмазы: магазин и альбом', onclick: () => { sound('tap'); openRewards(); } }, '💎', starNum);
   const muteBtn = h('button', { class: 'icon-btn', title: 'Звук', onclick: () => { muteBtn.textContent = toggleMute() ? '🔇' : '🔊'; } }, isMuted() ? '🔇' : '🔊');
   const homeBtn = h('button', { class: 'icon-btn', title: 'Все игры', onclick: () => { sound('tap'); db.set(base + '/game', null); } }, '🏠');
   const photoBtn = isHost ? h('button', { class: 'icon-btn', title: 'Наши фото', onclick: () => photoDialog(ctx) }, '📷') : null;
@@ -446,7 +444,7 @@ function buildBar(ctx, id) {
   });
   // скины из магазина: рамки аватарок, цвет панели, полоска «копим на…»
   const applySkins = () => {
-    const { rw, stars: n } = rewardsState();
+    const { rw } = rewardsState();
     for (const key of Object.keys(PLAYERS)) {
       const el = bar.querySelector(`.avatar[data-p="${key}"]`);
       const f = rw.equip?.[key]?.frame;
@@ -454,9 +452,6 @@ function buildBar(ctx, id) {
     }
     const t = rw.equip?.bar;
     if (t && rw.owned?.[t]) bar.dataset.theme = t; else delete bar.dataset.theme;
-    const g = goalItem();
-    goalEl.hidden = !g || !!rw.owned?.[g.id];
-    if (g) goalTrack.style.width = Math.min(100, (n / g.price) * 100) + '%';
   };
   onRewards(applySkins);
   let lastStars = null;

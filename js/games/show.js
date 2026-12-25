@@ -70,31 +70,40 @@ export function mountShow(el, ctx, cfg) {
     if (showing) {
       body.push(heroCard(byId(s.card), true));
       if (s.solved) body.push(h('div', { class: 'result ok' }, `✅ ${PLAYERS[guesser].icon} угадал!`));
-      else if (s.wrong?.length) body.push(h('div', { class: 'result' }, `${PLAYERS[guesser].icon} пока не угадал, покажи ещё!`));
+      else if (s.failed) body.push(h('div', { class: 'result' }, `🙈 Не угадал. Сейчас будет следующий…`));
+      else if (s.wrong?.length) body.push(h('div', { class: 'tries-left' }, `☝️ ${PLAYERS[guesser].icon} ошибся, осталась одна попытка. Покажи ещё!`));
     } else {
+      if (!s.solved && !s.failed && s.wrong?.length === 1) body.push(h('div', { class: 'tries-left' }, '☝️ Осталась одна попытка!'));
+      if (s.failed) body.push(h('div', { class: 'result' }, `🙈 Не угадали. Это ${byId(s.card)?.name || ''}`));
       body.push(h('div', { class: 'hero-grid' }, s.options.map((id) => {
         const btn = h('button', { class: 'hero-btn', onclick: () => guess(id) }, heroCard(byId(id)));
         if (s.wrong?.includes(id)) btn.classList.add('wrong');
         if (s.solved && id === s.card) btn.classList.add('right');
+        if (s.failed && id === s.card) btn.classList.add('reveal');
         return btn;
       })));
     }
     body.push(h('div', { class: 'row' },
       h('button', { class: 'big-btn', onclick: () => { sound('tap'); db.set(path, newRound(state.shower, state)); } }, s.solved ? '➡️ Следующий' : cfg.t.other),
-      h('button', { class: 'big-btn ghost', onclick: () => { sound('tap'); db.set(path, newRound(guesser, state)); } }, `🔄 ${PLAYERS[guesser].icon} показывает`),
+      // кто показывает, меняет только взрослый
+      isHost ? h('button', { class: 'big-btn ghost', onclick: () => { sound('tap'); db.set(path, newRound(guesser, state)); } }, `🔄 ${PLAYERS[guesser].icon} показывает`) : null,
       isHost && cfg.custom ? h('button', { class: 'big-btn ghost', onclick: uploadDialog }, cfg.t.add) : null,
     ));
     el.replaceChildren(header, ...body);
   }
 
+  // Две попытки угадать. После второй ошибки показываем, кто это был, и через пару секунд — следующий.
   function guess(id) {
-    if (!state || state.solved || state.wrong?.includes(id)) return;
+    if (!state || state.solved || state.failed || state.wrong?.includes(id)) return;
     if (id === state.card) {
       db.set(path, { ...state, solved: true });
       addStar(1);
     } else {
       sound('fail');
-      db.set(path, { ...state, wrong: [...(state.wrong || []), id] });
+      const wrong = [...(state.wrong || []), id];
+      const failed = wrong.length >= 2;
+      db.set(path, { ...state, wrong, failed });
+      if (failed) { const r = state.round; setTimeout(() => { if (state?.round === r) db.set(path, newRound(state.shower, state)); }, 3000); }
     }
   }
 

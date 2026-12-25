@@ -1,5 +1,5 @@
-// Награды: звёзды, сундуки, альбом стикеров (наши фото) и магазин скинов.
-// Всё хранится в комнате: rooms/<id>/stars — общие звёзды, rooms/<id>/hero/rw — остальное:
+// Награды: алмазы 💎 (в базе по-старому stars), сундуки, альбом стикеров (наши фото) и магазин скинов.
+// Всё хранится в комнате: rooms/<id>/stars — общие алмазы, rooms/<id>/hero/rw — остальное:
 //   mig        — звёзды старой копилки уже умножены на 10
 //   chests/<k> — сундуки { n, stars, sticker, big, daily, t, opened }
 //   album/<k>  — сколько раз выпал стикер (ключ = ключ фото)
@@ -9,53 +9,52 @@ import { sound, confetti } from './fx.js';
 import { photoList } from './photos.js';
 
 export const SHOP = [
-  // значки для аватарки (покупка открывает значок обоим)
-  { id: 'i-cat', kind: 'icon', icon: '🐱', name: 'Котик', price: 60 },
-  { id: 'i-dog', kind: 'icon', icon: '🐶', name: 'Щенок', price: 60 },
-  { id: 'i-panda', kind: 'icon', icon: '🐼', name: 'Панда', price: 70 },
-  { id: 'i-lion', kind: 'icon', icon: '🦁', name: 'Лев', price: 80 },
-  { id: 'i-frog', kind: 'icon', icon: '🐸', name: 'Лягушонок', price: 80 },
-  { id: 'i-dino', kind: 'icon', icon: '🦖', name: 'Динозавр', price: 100 },
-  { id: 'i-fox', kind: 'icon', icon: '🦊', name: 'Лис', price: 100 },
-  { id: 'i-tiger', kind: 'icon', icon: '🐯', name: 'Тигр', price: 100 },
-  { id: 'i-octo', kind: 'icon', icon: '🐙', name: 'Осьминог', price: 120 },
-  { id: 'i-unicorn', kind: 'icon', icon: '🦄', name: 'Единорог', price: 150 },
-  { id: 'i-hero', kind: 'icon', icon: '🦸', name: 'Супергерой', price: 150 },
-  { id: 'i-heroine', kind: 'icon', icon: '🦸‍♀️', name: 'Супергероиня', price: 150 },
-  { id: 'i-strong', kind: 'icon', icon: '🏋️‍♂️', name: 'Силач', price: 200 },
-  { id: 'i-villain', kind: 'icon', icon: '🦹', name: 'Суперзлодей', price: 200 },
-  { id: 'i-robot', kind: 'icon', icon: '🤖', name: 'Робот', price: 150 },
-  { id: 'i-alien', kind: 'icon', icon: '👽', name: 'Инопланетянин', price: 180 },
-  { id: 'i-fairy', kind: 'icon', icon: '🧚', name: 'Фея', price: 180 },
-  { id: 'i-genie', kind: 'icon', icon: '🧞', name: 'Джинн', price: 220 },
-  { id: 'i-vampire', kind: 'icon', icon: '🧛', name: 'Вампир', price: 220 },
-  { id: 'i-dragon', kind: 'icon', icon: '🐉', name: 'Дракон', price: 250 },
-  { id: 'i-ninja', kind: 'icon', icon: '🥷', name: 'Ниндзя', price: 250 },
-  { id: 'i-wizard', kind: 'icon', icon: '🧙', name: 'Волшебник', price: 300 },
-  { id: 'i-king', kind: 'icon', icon: '🤴', name: 'Принц', price: 400 },
-  // профессии
-  { id: 'i-astro', kind: 'icon', icon: '👨‍🚀', name: 'Космонавт', price: 200 },
-  { id: 'i-fire', kind: 'icon', icon: '👨‍🚒', name: 'Пожарный', price: 150 },
-  { id: 'i-police', kind: 'icon', icon: '👮', name: 'Полицейский', price: 150 },
-  { id: 'i-doctor', kind: 'icon', icon: '👨‍⚕️', name: 'Врач', price: 150 },
-  { id: 'i-cook', kind: 'icon', icon: '👨‍🍳', name: 'Повар', price: 120 },
-  { id: 'i-pilot', kind: 'icon', icon: '👨‍✈️', name: 'Пилот', price: 180 },
-  { id: 'i-builder', kind: 'icon', icon: '👷', name: 'Строитель', price: 120 },
-  { id: 'i-scientist', kind: 'icon', icon: '🧑‍🔬', name: 'Учёный', price: 180 },
-  { id: 'i-detective', kind: 'icon', icon: '🕵️', name: 'Сыщик', price: 200 },
+  // значки для аватарки (покупка открывает значок обоим), по возрастанию цены;
+  // суперзлодей и супергерой — самые дорогие
+  { id: 'i-cat', kind: 'icon', icon: '🐱', name: 'Котик', price: 200 },
+  { id: 'i-dog', kind: 'icon', icon: '🐶', name: 'Щенок', price: 200 },
+  { id: 'i-panda', kind: 'icon', icon: '🐼', name: 'Панда', price: 250 },
+  { id: 'i-frog', kind: 'icon', icon: '🐸', name: 'Лягушонок', price: 250 },
+  { id: 'i-lion', kind: 'icon', icon: '🦁', name: 'Лев', price: 300 },
+  { id: 'i-fox', kind: 'icon', icon: '🦊', name: 'Лис', price: 300 },
+  { id: 'i-tiger', kind: 'icon', icon: '🐯', name: 'Тигр', price: 350 },
+  { id: 'i-cook', kind: 'icon', icon: '👨‍🍳', name: 'Повар', price: 350 },
+  { id: 'i-builder', kind: 'icon', icon: '👷', name: 'Строитель', price: 350 },
+  { id: 'i-dino', kind: 'icon', icon: '🦖', name: 'Динозавр', price: 400 },
+  { id: 'i-octo', kind: 'icon', icon: '🐙', name: 'Осьминог', price: 400 },
+  { id: 'i-fire', kind: 'icon', icon: '👨‍🚒', name: 'Пожарный', price: 450 },
+  { id: 'i-police', kind: 'icon', icon: '👮', name: 'Полицейский', price: 450 },
+  { id: 'i-doctor', kind: 'icon', icon: '👨‍⚕️', name: 'Врач', price: 450 },
+  { id: 'i-robot', kind: 'icon', icon: '🤖', name: 'Робот', price: 500 },
+  { id: 'i-unicorn', kind: 'icon', icon: '🦄', name: 'Единорог', price: 500 },
+  { id: 'i-pilot', kind: 'icon', icon: '👨‍✈️', name: 'Пилот', price: 550 },
+  { id: 'i-scientist', kind: 'icon', icon: '🧑‍🔬', name: 'Учёный', price: 550 },
+  { id: 'i-alien', kind: 'icon', icon: '👽', name: 'Инопланетянин', price: 600 },
+  { id: 'i-fairy', kind: 'icon', icon: '🧚', name: 'Фея', price: 600 },
+  { id: 'i-astro', kind: 'icon', icon: '👨‍🚀', name: 'Космонавт', price: 650 },
+  { id: 'i-detective', kind: 'icon', icon: '🕵️', name: 'Сыщик', price: 650 },
+  { id: 'i-genie', kind: 'icon', icon: '🧞', name: 'Джинн', price: 700 },
+  { id: 'i-vampire', kind: 'icon', icon: '🧛', name: 'Вампир', price: 700 },
+  { id: 'i-strong', kind: 'icon', icon: '🏋️‍♂️', name: 'Силач', price: 800 },
+  { id: 'i-dragon', kind: 'icon', icon: '🐉', name: 'Дракон', price: 800 },
+  { id: 'i-ninja', kind: 'icon', icon: '🥷', name: 'Ниндзя', price: 900 },
+  { id: 'i-wizard', kind: 'icon', icon: '🧙', name: 'Волшебник', price: 1000 },
+  { id: 'i-king', kind: 'icon', icon: '🤴', name: 'Принц', price: 1200 },
+  { id: 'i-villain', kind: 'icon', icon: '🦹', name: 'Суперзлодей', price: 1800 },
+  { id: 'i-hero', kind: 'icon', icon: '🦸', name: 'Супергерой', price: 2000 },
   // рамки вокруг аватарки (у каждого своя)
-  { id: 'f-ice', kind: 'frame', name: 'Ледяная', price: 200 },
-  { id: 'f-fire', kind: 'frame', name: 'Огненная', price: 250 },
-  { id: 'f-star', kind: 'frame', name: 'Звёздная', price: 300 },
-  { id: 'f-rainbow', kind: 'frame', name: 'Радужная', price: 400 },
-  { id: 'f-gold', kind: 'frame', name: 'Золотая', price: 500 },
+  { id: 'f-ice', kind: 'frame', name: 'Ледяная', price: 700 },
+  { id: 'f-fire', kind: 'frame', name: 'Огненная', price: 900 },
+  { id: 'f-star', kind: 'frame', name: 'Звёздная', price: 1100 },
+  { id: 'f-rainbow', kind: 'frame', name: 'Радужная', price: 1400 },
+  { id: 'f-gold', kind: 'frame', name: 'Золотая', price: 2500 },
   // цвет верхней панели (общий)
-  { id: 'b-sky', kind: 'bar', name: 'Небо', price: 250 },
-  { id: 'b-forest', kind: 'bar', name: 'Лес', price: 250 },
-  { id: 'b-candy', kind: 'bar', name: 'Конфеты', price: 300 },
-  { id: 'b-sea', kind: 'bar', name: 'Море', price: 350 },
-  { id: 'b-space', kind: 'bar', name: 'Космос', price: 500 },
-  { id: 'b-rainbow', kind: 'bar', name: 'Радуга', price: 600 },
+  { id: 'b-sky', kind: 'bar', name: 'Небо', price: 800 },
+  { id: 'b-forest', kind: 'bar', name: 'Лес', price: 800 },
+  { id: 'b-candy', kind: 'bar', name: 'Конфеты', price: 1000 },
+  { id: 'b-sea', kind: 'bar', name: 'Море', price: 1200 },
+  { id: 'b-space', kind: 'bar', name: 'Космос', price: 1600 },
+  { id: 'b-rainbow', kind: 'bar', name: 'Радуга', price: 2000 },
 ];
 const item = (id) => SHOP.find((x) => x.id === id);
 export const shopIcons = () => SHOP.filter((x) => x.kind === 'icon').map((x) => x.icon);
@@ -119,9 +118,10 @@ export async function grant(n = 1) {
   if (daily) amount += 20;
   const photos = (await photoList(C)).map((p) => p.key);
   let sticker = null;
-  if (photos.length && (big || daily || Math.random() < 0.5)) {
+  // стикер — только за длинную или сложную игру; сначала выпадают те, которых ещё нет
+  if (photos.length && big) {
     const fresh = photos.filter((k) => !rw.album?.[k]);
-    sticker = big && fresh.length ? fresh[rnd(fresh.length)] : photos[rnd(photos.length)];
+    sticker = fresh.length && Math.random() < 0.7 ? fresh[rnd(fresh.length)] : photos[rnd(photos.length)];
   }
   await db.push(P() + '/chests', { n, stars: amount, sticker, big, daily, t: Date.now() });
 }
@@ -178,12 +178,12 @@ async function showChest(key, chest) {
     const list = chest.sticker ? await photoList(C) : [];
     const ph = list.find((p) => p.key === chest.sticker);
     const count = wasCount + 1;
-    body.replaceChildren(
+    body.replaceChildren(...[
       h('div', { class: 'chest-title' }, '🎉 Ура!'),
-      h('div', { class: 'chest-stars' }, `+${chest.stars} ⭐`),
+      h('div', { class: 'chest-stars' }, `+${chest.stars} 💎`),
       ph ? h('div', { class: 'chest-sticker' }, h('img', { src: ph.img, alt: '' }),
         h('span', { class: 'chest-badge' + (count === 1 ? ' new' : '') }, count === 1 ? 'Новый стикер!' : `Стикер ×${count}`)) : null,
-      h('button', { class: 'big-btn', onclick: close }, '👍 Забрать'));
+      h('button', { class: 'big-btn', onclick: close }, '👍 Забрать')].filter(Boolean)); // без пустых мест (иначе на экране «null»)
   });
 }
 
@@ -225,14 +225,14 @@ export function openRewards(tab = 'shop') {
     return h('div', { class: 'rw-card' + (owned ? ' owned' : '') + (on ? ' on' : '') + (isGoal ? ' goal' : '') },
       preview(it), h('div', { class: 'rw-name' }, it.name),
       owned ? h('button', { class: 'small-btn' + (on ? ' go' : ''), onclick: () => wear(it) }, on ? '✅ Надето' : it.kind === 'bar' ? 'Включить' : 'Надеть')
-        : h('button', { class: 'small-btn' + (can ? ' go' : ' ghost'), onclick: () => (can ? buy(it) : db.set(P() + '/goal', it.id)) }, can ? `Купить ${it.price} ⭐` : `${it.price} ⭐`),
+        : h('button', { class: 'small-btn' + (can ? ' go' : ' ghost'), onclick: () => (can ? buy(it) : db.set(P() + '/goal', it.id)) }, can ? `Купить ${it.price} 💎` : `${it.price} 💎`),
       !owned && !can ? h('button', { class: 'rw-goal-btn', title: 'Копим на это', onclick: () => { sound('tap'); db.set(P() + '/goal', isGoal ? null : it.id); } }, isGoal ? '🎯 Копим!' : '🎯') : null);
   }
   async function render() {
     const tabs = h('div', { class: 'rw-tabs' },
       h('button', { class: 'small-btn' + (cur === 'shop' ? ' go' : ''), onclick: () => { cur = 'shop'; render(); } }, '🛍️ Магазин'),
       h('button', { class: 'small-btn' + (cur === 'album' ? ' go' : ''), onclick: () => { cur = 'album'; render(); } }, '📒 Альбом'),
-      h('span', { class: 'rw-stars' }, `⭐ ${stars}`),
+      h('span', { class: 'rw-stars' }, `💎 ${stars}`),
       h('button', { class: 'small-btn ghost', onclick: closeM }, '✖'));
     let content;
     if (cur === 'shop') {
@@ -260,7 +260,7 @@ export function openRewards(tab = 'shop') {
 export function goalBar(h, g) {
   const pct = Math.min(100, Math.round((stars / g.price) * 100));
   return h('div', { class: 'rw-goal' },
-    h('span', {}, `🎯 Копим на «${g.name}»${g.icon ? ' ' + g.icon : ''}: ${Math.min(stars, g.price)} из ${g.price} ⭐`),
+    h('span', {}, `🎯 Копим на «${g.name}»${g.icon ? ' ' + g.icon : ''}: ${Math.min(stars, g.price)} из ${g.price} 💎`),
     h('div', { class: 'rw-goal-track' }, h('i', { style: `width:${pct}%` })));
 }
 export const goalItem = () => item(rw.goal);
