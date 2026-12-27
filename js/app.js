@@ -257,7 +257,8 @@ async function showHome() {
       ? h('div', { class: 'room-list' },
         h('h3', {}, 'Мои комнаты'),
         rooms.map((r) => h('div', { class: 'room-row' },
-          h('span', { class: 'room-name' }, 'Комната от ' + fmt(r.at)),
+          roomTitle(r.id, 'Комната от ' + fmt(r.at)),
+          h('button', { class: 'small-btn ghost', title: 'Переименовать', onclick: () => askName(r.id) }, '✏️'),
           h('button', { class: 'small-btn', onclick: () => showShare(r.id) }, '🔗 Ссылка'),
           h('button', { class: 'small-btn go', onclick: () => { location.href = '?r=' + r.id; } }, '▶ Войти'),
           h('button', { class: 'small-btn ghost', title: 'Удалить комнату', onclick: () => confirmDelete(r.id) }, '🗑️'),
@@ -269,12 +270,14 @@ async function showHome() {
   if (adult) {
     const newBtn = h('button', {
       class: 'big-btn',
-      onclick: async () => {
+      onclick: () => askName(null, async (name) => {
         newBtn.disabled = true;
         const id = await createRoom();
         newBtn.disabled = false;
-        if (id) showShare(id, true);
-      },
+        if (!id) return;
+        if (name) await db.set(`rooms/${id}/hero/name`, name).catch(console.warn);
+        showShare(id, true);
+      }),
     }, '➕ Новая комната');
     const account = auth.available
       ? h('div', { class: 'account' }, '👤 ' + (user.name || 'Вы вошли'),
@@ -297,6 +300,36 @@ async function showHome() {
     homeUnsub = db.onValue(`owners/${user.uid}/rooms`, (v) => renderList(
       Object.entries(v || {}).map(([id, at]) => ({ id, at })).sort((a, b) => b.at - a.at)));
   } else renderList(auth.available ? [] : myRooms());
+}
+
+// название комнаты хранится в rooms/<id>/hero/name (правила базы не менялись)
+const NAME_MAX = 30;
+function roomTitle(id, fallback) {
+  const el = h('span', { class: 'room-name' }, fallback);
+  db.once(`rooms/${id}/hero/name`).then((v) => { if (typeof v === 'string' && v.trim()) el.textContent = v; }, () => {});
+  return el;
+}
+// окно с полем для названия: id = null — новая комната (onDone получает название), иначе переименование
+async function askName(id, onDone) {
+  const cur = id ? await db.once(`rooms/${id}/hero/name`).catch(() => null) : null;
+  const close = () => modal.remove();
+  const input = h('input', { class: 'link room-name-input', maxlength: String(NAME_MAX), placeholder: 'Например: Игры с сыном', value: typeof cur === 'string' ? cur : '' });
+  const save = async () => {
+    const name = input.value.trim().slice(0, NAME_MAX);
+    close();
+    if (id) { await db.set(`rooms/${id}/hero/name`, name || null).catch(console.warn); showHome(); } else onDone?.(name);
+  };
+  input.addEventListener('keydown', (e) => { if (e.key === 'Enter') save(); });
+  const modal = h('div', { class: 'modal', onclick: (e) => e.target === modal && close() },
+    h('div', { class: 'modal-box' },
+      h('h2', {}, id ? '✏️ Новое название' : '➕ Новая комната'),
+      h('p', {}, id ? 'Как назвать комнату?' : 'Назовите комнату, чтобы не путать (можно оставить пустым).'),
+      input,
+      h('div', { class: 'row' },
+        h('button', { class: 'big-btn', onclick: save }, id ? 'Сохранить' : 'Создать'),
+        h('button', { class: 'big-btn ghost', onclick: close }, 'Отмена'))));
+  document.body.append(modal);
+  setTimeout(() => input.focus(), 50);
 }
 
 function confirmDelete(id) {

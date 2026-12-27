@@ -664,3 +664,8 @@ button.stars { position: relative; cursor: pointer; font: inherit; font-weight: 
 .wait-sub { font-size: 20px; color: #7a6a3a; }
 .chest.big, .chest.daily { font-size: 0; }
 .uid-code { margin-top: 8px; font-size: 13px; opacity: .7; user-select: all; word-break: break-all; }
+/* телефон: название комнаты отдельной строкой, кнопки под ним */
+@media (max-width: 700px) {
+  .room-row { flex-wrap: wrap; justify-content: flex-end; }
+  .room-row .room-name { flex: 1 0 100%; }
+}
