@@ -54,7 +54,7 @@ function makeTasks(lvl) {
   return [
     { type: 'listen', word: w(0).en, options: opt(w(0)) },
     { type: 'halves', pairs, hostOrder: shuffle([...pairs]), kidOrder: shuffle([...pairs]) },
-    { type: 'say', word: w(1).en, options: opt(w(1)), speaker: 'kid' },
+    { type: 'say', word: w(1).en, options: opt(w(1)), speaker: 'host' },
     { type: 'listen', word: w(2).en, options: opt(w(2)) },
     { type: 'say', word: w(3).en, options: opt(w(3)), speaker: 'host' },
     { type: 'phrase', word: w(4).en, order: shuffle(lvl.topic.phrase(w(4)).map((_, i) => i)) },
@@ -215,7 +215,8 @@ export function mount(el, ctx) {
             me === 'host' ? h('span', { class: 'en-ru' }, x.ru) : null);
         })));
     } else if (t.type === 'say') {
-      const speaking = t.speaker === me;
+      // говорит по-английски всегда взрослый: ребёнок пока не читает и не произносит английские слова
+      const speaking = me === 'host';
       const solved = s.pick === t.word;
       if (speaking) {
         parts.push(h('div', { class: 'turn', style: '--c:#e53935' }, `🗣️ Скажи по-английски! ${PLAYERS[other].icon} найдёт`),

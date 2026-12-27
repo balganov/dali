@@ -241,6 +241,8 @@ async function showHome() {
   view.replaceChildren(h('div', { class: 'welcome' }, ...top, h('p', {}, '⏳')));
   const alive = [];
   for (const j of joined) if (await roomAlive(j.id)) alive.push(j);
+  // создавать комнаты могут только учётки из закрытого списка admins/<uid> (ведётся в консоли Firebase)
+  const canCreate = !auth.available || (adult && await withTimeout(db.once(`admins/${user.uid}`), 6000).then((v) => v === true, () => false));
   if (seq !== homeSeq) return;
   store.put('dali.joined', alive);
 
@@ -260,7 +262,7 @@ async function showHome() {
           h('button', { class: 'small-btn go', onclick: () => { location.href = '?r=' + r.id; } }, '▶ Войти'),
           h('button', { class: 'small-btn ghost', title: 'Удалить комнату', onclick: () => confirmDelete(r.id) }, '🗑️'),
         )))
-      : adult ? h('p', { class: 'hint' }, 'Создайте комнату и отправьте ссылку ребёнку.') : '');
+      : adult && canCreate ? h('p', { class: 'hint' }, 'Создайте комнату и отправьте ссылку ребёнку.') : '');
   };
 
   let body;
@@ -278,7 +280,9 @@ async function showHome() {
       ? h('div', { class: 'account' }, '👤 ' + (user.name || 'Вы вошли'),
         h('button', { class: 'small-btn ghost', onclick: async () => { await auth.signOut(); user = await auth.ready(); showHome(); } }, 'Выйти'))
       : null;
-    body = [playBtn, newBtn, listBox, account];
+    const noRight = h('div', { class: 'hint' }, 'Создавать комнаты могут только приглашённые взрослые. Если вам прислали ссылку на комнату, откройте её.',
+      h('div', { class: 'uid-code' }, 'Код учётной записи: ' + (user?.uid || '')));
+    body = [playBtn, canCreate ? newBtn : noRight, listBox, account];
   } else {
     // не вошёл: ребёнку только «Играть» (если есть живая комната), взрослому — вход
     const kidHint = h('p', { class: 'hint big' }, '🔗 Открой ссылку, которую прислал взрослый');

@@ -33,7 +33,7 @@ export function mount(el, ctx) {
   let lastN = null;
 
   // Две попытки. После второй ошибки показываем ответ и через пару секунд — следующая загадка.
-  const TRIES = 2;
+  const TRIES = 1; // одна попытка: ошибся — алмазов нет, показываем ответ и идём дальше
   function pick(opt) {
     if (!state || state.solved || state.failed || state.wrong?.includes(opt)) return;
     if (opt === state.a) {
@@ -55,7 +55,7 @@ export function mount(el, ctx) {
       parts.push(h('div', { class: 'riddle-text' }, s.q));
       parts.push(h('div', { class: 'riddle-answer' }, `Ответ: ${s.a} ${s.name}`));
     } else {
-      parts.push(h('div', { class: 'turn', style: `--c:${PLAYERS.kid.color}` }, s.solved ? '🎉 Правильно!' : s.failed ? '🙈 Не угадали' : '👂 Слушай и выбирай'));
+      parts.push(h('div', { class: 'turn', style: `--c:${PLAYERS.kid.color}` }, s.solved ? '🎉 Правильно!' : s.failed ? '🙈 Не угадали' : '👂 Сначала дослушай! Одна попытка'));
     }
     if (!s.solved && !s.failed && s.wrong?.length === 1) parts.push(h('div', { class: 'tries-left' }, '☝️ Осталась одна попытка!'));
     parts.push(h('div', { class: 'riddle-grid' + (isHost ? ' small' : '') }, s.options.map((o) => {

@@ -663,3 +663,4 @@ button.stars { position: relative; cursor: pointer; font: inherit; font-weight: 
 .wait-text { font-size: 40px; font-weight: 900; }
 .wait-sub { font-size: 20px; color: #7a6a3a; }
 .chest.big, .chest.daily { font-size: 0; }
+.uid-code { margin-top: 8px; font-size: 13px; opacity: .7; user-select: all; word-break: break-all; }

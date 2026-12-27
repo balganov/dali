@@ -2,10 +2,15 @@
   "rules": {
     ".read": false,
     ".write": false,
+    "admins": {
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid"
+      }
+    },
     "rooms": {
       "$room": {
         ".read": "auth != null && $room.length >= 8",
-        ".write": "auth != null && $room.length >= 8 && ((!data.exists() && newData.child('owner').val() === auth.uid && auth.token.firebase.sign_in_provider !== 'anonymous' && newData.parent().parent().child('owners').child(auth.uid).child('last').val() === now) || (data.child('owner').val() === auth.uid && !newData.exists()) || (data.child('owner').exists() && newData.child('owner').val() === data.child('owner').val()) || (data.exists() && !data.child('owner').exists() && newData.child('owner').val() === auth.uid && auth.token.firebase.sign_in_provider !== 'anonymous'))",
+        ".write": "auth != null && $room.length >= 8 && ((!data.exists() && newData.child('owner').val() === auth.uid && auth.token.firebase.sign_in_provider !== 'anonymous' && root.child('admins').child(auth.uid).val() === true && newData.parent().parent().child('owners').child(auth.uid).child('last').val() === now) || (data.child('owner').val() === auth.uid && !newData.exists()) || (data.child('owner').exists() && newData.child('owner').val() === data.child('owner').val()) || (data.exists() && !data.child('owner').exists() && newData.child('owner').val() === auth.uid && auth.token.firebase.sign_in_provider !== 'anonymous' && root.child('admins').child(auth.uid).val() === true))",
         "owner": {
           ".validate": "newData.isString()"
         },

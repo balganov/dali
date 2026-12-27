@@ -250,13 +250,13 @@ export function mount(el, ctx) {
       action = h('div', { class: 'bd-panel' }, h('div', { class: 'dice' }, '⚀⚁⚂⚃⚄⚅'[s.roll - 1] || '🎲'));
     } else if (s.phase === 'task') {
       const [ti, tt] = TASKS[s.task] || TASKS[0];
-      const doer = s.turn;
+      const doer = 'kid'; // задания всегда выполняет ребёнок, даже на клетке взрослого; взрослый подтверждает
       action = h('div', { class: 'bd-panel task' },
         h('div', { class: 'bd-task-icon' }, ti),
         h('div', { class: 'bd-big' }, `${nameOf(doer)}: ${tt}`),
         h('div', { class: 'row' },
-          me !== doer ? h('button', { class: 'big-btn', onclick: taskDone }, '👍 Выполнено!') : h('div', { class: 'bd-wait' }, `Когда сделаешь, ${nameOf(other(doer))} нажмёт 👍`),
-          h('button', { class: 'small-btn ghost', onclick: otherTask }, '🔄 Другое')));
+          me === 'host' ? h('button', { class: 'big-btn', onclick: taskDone }, '👍 Выполнено!') : h('div', { class: 'bd-wait' }, `Когда сделаешь, ${nameOf(other(doer))} нажмёт 👍`),
+          ctx.isHost ? h('button', { class: 'small-btn ghost', onclick: otherTask }, '🔄 Другое') : null));
     } else if (s.phase === 'build') {
       action = h('div', { class: 'bd-panel' },
         h('div', { class: 'bd-big' }, `🌱 Построить домик за ${HOUSE_PRICE} 🪙?`),
